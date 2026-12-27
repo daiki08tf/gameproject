@@ -23,6 +23,7 @@ import './patches/equipment3GearFoundation.js';
 import './patches/options4Fusion.js';
 import './patches/equipment3UniqueGearSafety.js';
 import './patches/equipment3SetBonuses.js';
+import './patches/regionalForgeRuntime.js';
 import './patches/equipment3SmartLoot.js';
 import './patches/loot3InventoryDecisions.js';
 import './patches/equipment3AbyssEndgame.js';

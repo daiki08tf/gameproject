@@ -6,6 +6,7 @@ import { showToast } from '../patches/toastFeedback.js';
 import { EQUIPMENT_LAYER, AWAKENED_EQUIP_LAYER, EXTREME_AFFIX_LAYER, AWAKENED_ITEM_LAYER, WEAPON_CODEX_LAYER } from '../data/balance.js';
 import { renderRune2Dashboard } from '../patches/rune2Ui.js';
 import { CONSUMABLE_SHOP, getConsumable } from '../data/consumables.js';
+import { renderRegionalForgeTab } from './regionalForge.js';
 
 const AFFIX_STAT_LABEL = { atk: 'ATK', def: 'DEF', hp: 'HP', mag: 'MAG', spd: 'SPD', crit: 'CRIT' };
 
@@ -32,6 +33,7 @@ export function renderBlacksmith() {
   // 直接委譲する（以前はここでrenderRuneTab()が廃止済みソケットUI/craftRune()
   // を描画し、rune2Ui.jsのsetTimeout(...,0)が後追いで上書きする競合構造だった）。
   if (activeTab === 'enhance') renderEnhanceTab(content);
+  else if (activeTab === 'regional') renderRegionalForgeTab(content, renderBlacksmith);
   else if (activeTab === 'rune') renderRune2Dashboard();
   else if (activeTab === 'awakenitem') renderAwakenedItemTab(content);
   else if (activeTab === 'tools') renderToolsTab(content);

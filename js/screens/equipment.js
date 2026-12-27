@@ -451,6 +451,23 @@ export function renderEquipment() {
   renderLootFilterRow();
   const picker = document.getElementById('equipPicker');
   picker.innerHTML = '';
+  const wornSets = state.equipmentSetStatus?.().filter(set => set.count > 0) || [];
+  if (wornSets.length) {
+    const setInfo = document.createElement('div');
+    setInfo.className = 'forge-card';
+    for (const set of wornSets) {
+      const title = document.createElement('strong');
+      title.textContent = set.name + 'セット ' + set.count + '/3';
+      setInfo.appendChild(title);
+      for (const [threshold,active,desc] of [[2,set.twoPieceActive,set.twoPieceDesc],[3,set.threePieceActive,set.threePieceDesc]]) {
+        const text = document.createElement('p');
+        text.className = 'forge-card-sub';
+        text.textContent = threshold + '部位 ' + (active ? '発動中：' : '未発動：') + desc;
+        setInfo.appendChild(text);
+      }
+    }
+    picker.appendChild(setInfo);
+  }
   renderGearReview(picker,recentEquipmentIds(),renderEquipment);
   if (!selectedSlot) {
     const hint=document.createElement('div');

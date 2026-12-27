@@ -2,7 +2,9 @@
    Equipment 3.0 — Fixed Set equipment
    ============================================================ */
 import { authoredStatRescale } from './chapters.js';
+import { REGIONAL_SET_DEFINITIONS, REGIONAL_SET_EQUIPMENT } from './regionalForge.js';
 export const EQUIPMENT3_SETS = Object.freeze({
+  ...REGIONAL_SET_DEFINITIONS,
   blood_king:{name:'血王',unlockDepth:250,bonuses:{2:{desc:'ATK+12% / 撃破時HP3%回復',statMult:{atk:1.12},effects:[{trigger:'onKill',kind:'healOnKill',power:.03}]},3:{desc:'与ダメージ+20% / 撃破時さらにHP5%回復',effects:[{trigger:'passive',kind:'dmgBonusAdd',power:.20},{trigger:'onKill',kind:'healOnKill',power:.05}]}}},
   ancient_dragon:{name:'古竜',unlockDepth:500,bonuses:{2:{desc:'HP+12% / DEF+12%',statMult:{hp:1.12,def:1.12}},3:{desc:'与ダメージ+12% / ぼうぎょ後に反撃',effects:[{trigger:'passive',kind:'dmgBonusAdd',power:.12},{trigger:'onGuard',kind:'guardCounter',power:.65}]}}},
   star_weaver:{name:'星導',unlockDepth:900,bonuses:{2:{desc:'MAG+15% / MP+10%',statMult:{mag:1.15,mp:1.10}},3:{desc:'じゅもんDamage+25% / 8%で追加詠唱',effects:[{trigger:'passive',kind:'spellDmgAdd',power:.25},{trigger:'onSkill',kind:'spellEcho',chance:.08,spellOnly:true}]}}},
@@ -42,7 +44,7 @@ function setAnchorChapter(setId) {
   return Math.min(36, Math.max(20, Math.round(20 + depth / 200)));
 }
 
-export const SET_EQUIPMENT=Object.freeze(RAW_SET_EQUIPMENT.map(item=>{const def=EQUIPMENT3_SETS[item.setId];return Object.freeze({...item,stats:authoredStatRescale(item.stats,setAnchorChapter(item.setId)),implicit:{desc:`《${def.name}セット》2部位: ${def.bonuses[2].desc} / 3部位: ${def.bonuses[3].desc}`}})}));
+export const SET_EQUIPMENT=Object.freeze([...RAW_SET_EQUIPMENT.map(item=>{const def=EQUIPMENT3_SETS[item.setId];return Object.freeze({...item,stats:authoredStatRescale(item.stats,setAnchorChapter(item.setId)),implicit:{desc:`《${def.name}セット》2部位: ${def.bonuses[2].desc} / 3部位: ${def.bonuses[3].desc}`}})}),...REGIONAL_SET_EQUIPMENT]);
 export function setDefinition(setId){return EQUIPMENT3_SETS[setId]||null;}
 export function setPieces(setId){return SET_EQUIPMENT.filter(item=>item.setId===setId);}
-export function setDropsForDepth(depth,bossFloor=false){const d=Math.max(1,Math.floor(Number(depth)||1));const unlocked=Object.entries(EQUIPMENT3_SETS).filter(([,def])=>d>=def.unlockDepth);if(!unlocked.length)return[];const newest=unlocked[unlocked.length-1][0];return SET_EQUIPMENT.filter(item=>unlocked.some(([id])=>id===item.setId)).map(item=>({itemId:item.id,weight:item.setId===newest?(bossFloor?.20:.10):(bossFloor?.07:.035)}));}
+export function setDropsForDepth(depth,bossFloor=false){const d=Math.max(1,Math.floor(Number(depth)||1));const unlocked=Object.entries(EQUIPMENT3_SETS).filter(([,def])=>!def.forgeOnly&&d>=def.unlockDepth);if(!unlocked.length)return[];const newest=unlocked[unlocked.length-1][0];return SET_EQUIPMENT.filter(item=>unlocked.some(([id])=>id===item.setId)).map(item=>({itemId:item.id,weight:item.setId===newest?(bossFloor?.20:.10):(bossFloor?.07:.035)}));}

@@ -47,9 +47,13 @@ const SIGNATURES = {
   rod:{name:'微光',trigger:'passive',kind:'regen',power:.004,desc:'毎秒最大HPの0.4%を回復'},
 };
 const round = n => Math.round(n*10)/10;
-const rawBudget = (slot,chapter,ratios,scale) => Object.fromEntries(Object.entries(ratios)
+export const regionalGearBudget = (slot,chapter,ratios,scale) => Object.fromEntries(Object.entries(ratios)
   .map(([stat,ratio])=>[stat,round(EQUIPMENT_LAYER.BASE_POWER[slot] * EQUIPMENT_LAYER.RARITY_MULT.epic *
     ratio * gearStatMult(stat,chapter) * scale)]));
+
+export function regionalLootTheme(chapterNum) {
+  return Number.isInteger(chapterNum) ? THEMES[chapterNum-1] || null : null;
+}
 
 export function regionalLootSources(chapterNum) {
   if (!Number.isInteger(chapterNum) || !THEMES[chapterNum-1]) return [];
@@ -86,13 +90,13 @@ export function buildRegionalLootItems(chapterSpecs) {
       else {ratios.spd*=1.10;ratios.crit*=.95;}
       const signature=SIGNATURES[type];
       return {...meta(row,rarity),name:unique?theme+'の秘装・'+signature.name+wt.name:theme+'の巡行'+wt.name,
-        slot:'weapon',weaponType:type,stats:rawBudget('weapon',n,ratios,scale),
+        slot:'weapon',weaponType:type,stats:regionalGearBudget('weapon',n,ratios,scale),
         ...(unique?{unique:true,effects:[{...signature,name:theme+'・'+signature.name}]}:{})};
     };
     const gear=(row,slot,label,rarity,scale,offset)=>{
       const ratios=slot==='accessory'?TRINKETS[(role+offset)%TRINKETS.length]:ARMOR_STATS[slot];
       return {...meta(row,rarity),name:theme+'の'+label+ARMOR_NAMES[slot],slot,
-        stats:rawBudget(slot,n,ratios,scale)};
+        stats:regionalGearBudget(slot,n,ratios,scale)};
     };
     items.push(weapon(rows[0],family,'epic',.84));
     items.push(gear(rows[1],armor[0],gearNames[0],'epic',.85,0));

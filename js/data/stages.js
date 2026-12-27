@@ -134,8 +134,10 @@ export function trailView(chapter, stage, data) {
   if (sanctumUnlocked && stage.id === finalStage.id) paths.push(sanctum);
   const seen = (saved.seen | 0) & 63;
   const lootMask = (saved.lootMask | 0) & 63;
+  const forgeMask = (saved.forgeMask | 0) & 7;
+  const rewardMask = (saved.rewardMask | 0) & 15;
   const entries = SIGNS.map(([title, text], i) => seen & (1 << i) ? title + '　' + text : null);
-  return { name, lore, clues, marks, paths, last:saved.last, seen, entries, lootMask,
+  return { name, lore, clues, marks, paths, last:saved.last, seen, entries, lootMask, forgeMask, rewardMask,
     sanctum, sanctumUnlocked, bossCleared, finalStageId:finalStage.id,
     open:clues === 3 && !!data.stageProgress?.[stage.id]?.cleared };
 }
@@ -158,7 +160,7 @@ export function trailOutcome(view, path, rng = Math.random) {
   const hunt = path ? '　' + path.foe + '討伐・魔石 +' + pathStones +
     (completed ? '（両道制覇 +3込み）' : '') + (firstSanctum ? '（秘境初制覇 +6込み）' : '') : '';
   const journal = journalBonus ? '　探索記録完成・魔石 +' + journalBonus : '';
-  return { record:{ clues, marks, last, seen, lootMask:(view.lootMask | 0) & 63 }, stones:pathStones + journalBonus, goldRate,
+  return { record:{ clues, marks, last, seen, lootMask:(view.lootMask | 0) & 63, forgeMask:(view.forgeMask | 0) & 7, rewardMask:(view.rewardMask | 0) & 15 }, stones:pathStones + journalBonus, goldRate,
     materials:firstSanctum ? { [path.material]:path.materialCount } : null,
     message:title + '　' + text + '　' + view.name + ' ' + clues + '/3' + discovery + hunt + journal };
 }

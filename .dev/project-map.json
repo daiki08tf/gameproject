@@ -4,12 +4,12 @@
     "generator": "scripts/dev/map.mjs",
     "git": {
       "branch": "master",
-      "head": "520f007",
+      "head": "dd1daeb",
       "remote": null
     },
     "fileCounts": {
-      "total": 1118,
-      "code": 963,
+      "total": 1121,
+      "code": 966,
       "tests": 378
     }
   },
@@ -310,6 +310,7 @@
         "js/patches/ranchSpeciesGrade.js",
         "js/patches/regionCodex.js",
         "js/patches/regionCodexUi.js",
+        "js/patches/regionalForgeRuntime.js",
         "js/patches/riftKeyCore.js",
         "js/patches/rumorHearing.js",
         "js/patches/rumorNetwork.js",
@@ -391,6 +392,7 @@
         "js/screens/jobConstellation.js",
         "js/screens/jobsPhase8.js",
         "js/screens/rebirthModern.js",
+        "js/screens/regionalForge.js",
         "js/screens/result.js",
         "js/screens/spellScreen.js",
         "js/screens/stageSelect.js",
@@ -996,6 +998,7 @@
         "js/data/huntUniques.js",
         "js/data/monsterRanchSpecies.js",
         "js/data/observedBranchStages.js",
+        "js/data/regionalForge.js",
         "js/data/regionalLoot.js",
         "js/data/resultNextStage.js",
         "js/data/roamers.js",
@@ -1043,6 +1046,7 @@
         "js/screens/autoRecovery.js",
         "js/screens/autoRewards.js",
         "js/screens/chapterSelect.js",
+        "js/screens/regionalForge.js",
         "js/screens/stageSelect.js",
         "js/screens/weaponCodex.js",
         "js/state.js",
@@ -2070,6 +2074,7 @@
         "js/data/options4.js",
         "js/data/options4Fusion.js",
         "js/data/options4RarityFloors.js",
+        "js/data/regionalForge.js",
         "js/data/regionalLoot.js",
         "js/data/unique2IdentityLibrary.js",
         "js/data/uniqueBranchEffects.js",
@@ -2099,13 +2104,15 @@
         "js/patches/loot3RealmChaseRewards.js",
         "js/patches/loot3RealmTargetFarm.js",
         "js/patches/options4Fusion.js",
+        "js/patches/regionalForgeRuntime.js",
         "js/patches/smartLoot4EquipmentUi.js",
         "js/patches/uniqueBranchEffects.js",
         "js/patches/uniqueTrialCombat.js",
         "js/patches/uniqueTrialFoundation.js",
         "js/patches/uniqueTrialUi.js",
         "js/patches/weaponAffixResultVisibility.js",
-        "js/patches/weaponInstanceFoundation.js"
+        "js/patches/weaponInstanceFoundation.js",
+        "js/screens/regionalForge.js"
       ],
       "tests": [
         "tests/abyssEndgame.test.js",
@@ -2224,6 +2231,7 @@
         "dom-safety",
         "engine",
         "screens",
+        "settlement",
         "story-canon",
         "ui",
         "world"
@@ -2259,11 +2267,13 @@
         "js/data/equipment3Gear.js",
         "js/data/equipment3Greater.js",
         "js/data/equipment3Presentation.js",
+        "js/data/equipment3Sets.js",
         "js/data/equipment3SmartLoot.js",
         "js/data/equipmentFixedIdentity.js",
         "js/data/itemRanks.js",
         "js/data/options4Fusion.js",
         "js/data/options4RarityFloors.js",
+        "js/data/regionalForge.js",
         "js/data/regionalLoot.js",
         "js/data/riftStages.js",
         "js/data/secretRealms.js",
@@ -2296,6 +2306,7 @@
         "js/patches/loot3RealmChaseRewards.js",
         "js/patches/loot3RealmTargetFarm.js",
         "js/patches/options4Fusion.js",
+        "js/patches/regionalForgeRuntime.js",
         "js/patches/rune2Special.js",
         "js/patches/session8World.js",
         "js/patches/smartLoot4EquipmentUi.js",
@@ -2312,6 +2323,7 @@
         "js/screens/equipmentFusion.js",
         "js/screens/jobsPhase8.js",
         "js/screens/rebirthModern.js",
+        "js/screens/regionalForge.js",
         "js/screens/result.js",
         "js/screens/stageSelect.js",
         "js/screens/status.js",
@@ -2727,6 +2739,7 @@
       "dependents": [
         "adventure4",
         "engine",
+        "equipment",
         "screens",
         "tests",
         "tooling",
@@ -2768,6 +2781,7 @@
         "js/patches/settlementUi.js",
         "js/patches/worldClimate.js",
         "js/patches/worldMapUi.js",
+        "js/screens/regionalForge.js",
         "js/screens/result.js",
         "js/screens/stageSelect.js",
         "scripts/auto-audit.mjs",
@@ -3194,6 +3208,7 @@
         "js/data/enemies.js",
         "js/data/equipment.js",
         "js/data/jobs.js",
+        "js/data/regionalForge.js",
         "js/data/regionalLoot.js",
         "js/data/runes.js",
         "js/data/weapons.js",
@@ -3548,7 +3563,8 @@
         "js/patches/worldMapUi.js",
         "js/screens/blacksmith.js",
         "js/screens/equipment.js",
-        "js/screens/rebirthModern.js"
+        "js/screens/rebirthModern.js",
+        "js/screens/regionalForge.js"
       ]
     },
     {
@@ -5837,6 +5853,7 @@
     "js/screens/home.js",
     "js/screens/jobsPhase8.js",
     "js/screens/rebirthModern.js",
+    "js/screens/regionalForge.js",
     "js/screens/result.js",
     "js/screens/spellScreen.js",
     "js/screens/stageSelect.js",

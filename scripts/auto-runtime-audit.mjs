@@ -296,6 +296,147 @@ if(process.argv.includes('--regional-loot')){
   console.log('Regional loot checks passed: 48 chapters, 288 real drops, 48 signatures, one-time discoveries, reload and defeat guards');
   process.exit();
 }
+if(process.argv.includes('--regional-forge')){
+  const {allItems,getItem}=await import('../js/data/equipment.js');
+  const {REGIONAL_FORGE_REGIONS,REGIONAL_SET_EQUIPMENT}=await import('../js/data/regionalForge.js');
+  const {EQUIPMENT3_SETS,SET_EQUIPMENT,setDropsForDepth}=await import('../js/data/equipment3Sets.js');
+  const {trailView,trailOutcome,finalStageOf}=await import('../js/data/stages.js');
+  const {WEAPON_CODEX_LAYER}=await import('../js/data/balance.js');
+  const {renderRegionalForgeTab}=await import('../js/screens/regionalForge.js');
+  const {renderStageConfirm}=await import('../js/screens/stageSelect.js');
+  assert.equal(REGIONAL_FORGE_REGIONS.length,48);
+  assert.equal(REGIONAL_SET_EQUIPMENT.length,144);
+  assert.equal(new Set(REGIONAL_SET_EQUIPMENT.map(i=>i.name)).size,144);
+  assert.equal(Object.keys(EQUIPMENT3_SETS).length,54);
+  assert.equal(SET_EQUIPMENT.length,162);
+  assert.equal(allItems().filter(i=>i.regionalLoot).length,288);
+  assert.ok(setDropsForDepth(10000,true).every(row=>!getItem(row.itemId).regionalForge));
+  assert.equal(setDropsForDepth(10000,true).length,18);
+  const chapters=CHAPTERS.filter(ch=>/^ch\d+$/.test(ch.id));
+  const resources=()=>({gold:state.data.gold,essence:state.data.weaponEssence,manastone:state.data.manastone,
+    materials:{...state.data.settlementMaterials}});
+  const delta=(before,bundle,sign)=>{
+    const after=resources();
+    for(const key of ['gold','essence','manastone'])assert.equal(after[key],before[key]+sign*(bundle[key]||0),key);
+    for(const key of ['wood','ore','hide','veilstone'])assert.equal(after.materials[key],before.materials[key]+sign*(bundle.materials?.[key]||0),key);
+  };
+  let forged=0,claimed=0;
+  for(const region of REGIONAL_FORGE_REGIONS){
+    const n=region.chapter,cid='ch'+n,chapter=chapters.find(ch=>ch.num===n),stage=finalStageOf(chapter);
+    state.data=JSON.parse(initial);
+    // Discoveries come from the v6.3 save, not possession of gear.
+    state.data.trailJournal={[cid]:{clues:3,marks:7,seen:63,last:0,lootMask:0}};
+    state.data.gold=100000;state.data.weaponEssence=1000;state.data.manastone=1000;
+    state.data.settlementMaterials={wood:1000,ore:1000,hide:1000,veilstone:1000};
+    const record=()=>state.data.trailJournal[cid];
+    const status=()=>state.regionalForgeStatus(n);
+    assert.equal(status().recipes.filter(r=>r.unlocked).length,0);
+    assert.equal(state.forgeRegionalEquipment(n,region.recipes[0].id).ok,false);
+    assert.equal(state.claimRegionalReward(n,'loot2').ok,false);
+    assert.equal(state.forgeRegionalEquipment(n,'set_blood_head').ok,false);
+    assert.equal(state.claimRegionalReward(n,'set3').ok,false);
+    const slots=new Set();
+    const originalInventory=JSON.stringify(state.data.inventory);
+    const originalSeq=state.data.nextInstanceSeq;
+    for(let i=0;i<3;i++){
+      const recipe=region.recipes[i],reward=region.rewards[i],item=getItem(recipe.id);
+      assert.equal(item.fixedSet,true);
+      assert.equal(item.setId,region.setId);
+      assert.equal(item.regionalForge.chapter,n);
+      assert.ok(Object.values(item.stats).every(x=>Number.isFinite(x)&&x>0));
+      assert.ok(recipe.cost.gold>(WEAPON_CODEX_LAYER.SELL_GOLD[item.rarity]||0));
+      assert.ok(recipe.cost.essence>(WEAPON_CODEX_LAYER.DISMANTLE_ESSENCE[item.rarity]||0));
+      slots.add(item.slot);
+      record().lootMask=(1<<(2*i+2))-1;
+      assert.equal(status().recipes.filter(r=>r.unlocked).length,i+1);
+      assert.equal(status().rewards.filter(r=>r.canClaim).length,1);
+      const beforeReward=resources();
+      assert.equal(state.claimRegionalReward(n,reward.id).ok,true);
+      delta(beforeReward,reward.grant,1);claimed++;
+      const afterReward=resources();
+      assert.equal(state.claimRegionalReward(n,reward.id).ok,false);
+      assert.deepEqual(resources(),afterReward);
+      // Every currency and material must be present, with no partial spend.
+      const originalGold=state.data.gold;state.data.gold=recipe.cost.gold-1;
+      const short=resources(),mask=record().forgeMask;
+      assert.equal(state.forgeRegionalEquipment(n,recipe.id).ok,false);
+      assert.deepEqual(resources(),short);assert.equal(record().forgeMask,mask);
+      state.data.gold=originalGold;
+      const beforeForge=resources();
+      assert.equal(state.forgeRegionalEquipment(n,recipe.id).ok,true);
+      delta(beforeForge,recipe.cost,-1);forged++;
+      assert.equal(state.data.inventory[recipe.id],1);
+      assert.equal(state.data.gearInstances?.[recipe.id],undefined);
+      assert.equal(state.data.nextInstanceSeq,originalSeq);
+      const afterForge=resources();
+      assert.equal(state.forgeRegionalEquipment(n,recipe.id).ok,false);
+      assert.deepEqual(resources(),afterForge);
+      const slot=item.slot==='accessory'?'accessory1':item.slot;
+      assert.equal(state.equipItem(slot,recipe.id),true);
+      assert.equal(state.forgeRegionalEquipment(n,recipe.id).ok,false);
+      assert.equal(status().equipped,i+1);
+      assert.deepEqual(state.activeEquipmentSetBonuses().filter(b=>b.setId===region.setId).map(b=>b.threshold),i===0?[]:i===1?[2]:[2,3]);
+      if(i===1){
+        const original=state.activeEquipmentSetBonuses;
+        const withSet=state.getStats();
+        state.activeEquipmentSetBonuses=()=>original.call(state).filter(b=>b.setId!==region.setId);
+        const without=state.getStats();
+        state.activeEquipmentSetBonuses=original;
+        const bonus=region.set.bonuses[2];
+        assert.ok(Object.keys(bonus.statMult||{}).some(k=>withSet[k]>without[k])||Object.keys(bonus.statAdd||{}).some(k=>withSet[k]>=without[k]));
+      }
+    }
+    assert.equal(slots.size,3);
+    assert.equal(JSON.stringify(state.data.inventory),originalInventory);
+    assert.equal(status().crafted,3);
+    const effect=region.set.bonuses[3].effects[0];
+    assert.ok(state.getEquippedEffects().some(e=>e.__equipment3Set===region.setId&&e.kind===effect.kind&&e.__setThreshold===3));
+    const engine=new BattleEngine(stage.id);
+    assert.ok(engine.effects.some(e=>e.__equipment3Set===region.setId&&e.kind===effect.kind));
+    const before=resources();assert.equal(state.claimRegionalReward(n,'set3').ok,true);claimed++;
+    delta(before,region.rewards[3].grant,1);
+    state.data=state._load();
+    assert.equal(status().crafted,3);assert.equal(status().equipped,3);
+    assert.ok(status().rewards.every(r=>r.claimed));
+    // The regular trail result must preserve both v6.4 fields.
+    const next=trailOutcome(trailView(chapter,stage,state.data),null,()=>0).record;
+    assert.equal(next.lootMask,63);assert.equal(next.forgeMask,7);assert.equal(next.rewardMask,15);
+    // Selling a set piece does not erase collection history; reforge costs again.
+    const row=region.recipes[0],slot=row.item.slot==='accessory'?'accessory1':row.item.slot;
+    assert.equal(state.equipItem(slot,null),true);
+    if(state.isItemLocked(row.id))state.toggleItemLocked(row.id);
+    assert.ok(state.sellItem(row.id,1));
+    assert.equal(status().crafted,3);assert.equal(status().recipes[0].owned,false);
+    const paid=resources();assert.ok(state.forgeRegionalEquipment(n,row.id).ok);delta(paid,row.cost,-1);
+    assert.equal(state.claimRegionalReward(n,'set3').ok,false);
+  }
+  assert.equal(forged,144);assert.equal(claimed,192);
+  // Real regional forge renderer, including selection and click callbacks.
+  const built=[];
+  document.createElement=tag=>{
+    const el={...fakeEl(),tag,children:[],value:'',listeners:{},
+      append(...nodes){this.children.push(...nodes)},appendChild(node){this.children.push(node)},
+      addEventListener(type,fn){this.listeners[type]=fn}
+    };built.push(el);return el;
+  };
+  state.data=JSON.parse(initial);
+  const host=fakeEl();
+  renderRegionalForgeTab(host,()=>{});
+  assert.ok(built.some(el=>el.textContent.includes('本編を1つクリア')));
+  state.data.trailJournal={ch1:{clues:3,marks:7,seen:63,last:0,lootMask:63}};
+  state.data.gold=10000;state.data.weaponEssence=100;state.data.manastone=100;
+  state.data.settlementMaterials={wood:100,ore:100,hide:100,veilstone:100};
+  const draw=()=>{built.length=0;renderRegionalForgeTab(host,draw);};draw();
+  assert.equal(built.filter(el=>el.tag==='option').length,1);
+  assert.equal(built.filter(el=>el.tag==='button'&&el.textContent==='製作する').length,3);
+  built.find(el=>el.tag==='button'&&el.textContent==='製作する').listeners.click();
+  assert.equal(state.regionalForgeStatus(1).crafted,1);
+  built.find(el=>el.tag==='button'&&el.textContent==='報酬を受け取る').listeners.click();
+  assert.equal(state.regionalForgeStatus(1).rewards[0].claimed,true);
+  assert.ok(built.some(el=>el.textContent.includes('所持済み')));
+  console.log('Regional forge checks passed: 48 sets, 144 recipes, 192 one-time rewards, safe costs, combat effects, reload and UI');
+  process.exit();
+}
 if(process.argv.includes('--projects')){
   const {bindProjectPanel}=await import('../js/patches/settlementUi.js');
   const {renderResult}=await import('../js/screens/result.js');

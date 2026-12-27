@@ -37,3 +37,8 @@ test('regional loot rewards all 48 chapters through the existing gear pipeline',
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-loot'],{encoding:'utf8',timeout:90000}),/Regional loot checks passed: 48 chapters, 288 real drops/);
 });
+
+test('regional forge uses all 48 sets, 144 recipes and 192 one-time rewards in the actual runtime',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-forge'],{encoding:'utf8',timeout:90000}),/Regional forge checks passed: 48 sets, 144 recipes, 192 one-time rewards/);
+});

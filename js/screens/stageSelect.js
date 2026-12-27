@@ -1,6 +1,7 @@
 import { CHAPTERS, trailView, finalStageOf } from '../data/stages.js';
 import { getItem, RARITY } from '../data/equipment.js';
 import { regionalLootSources, regionalClearCandidates, regionalLootCount } from '../data/regionalLoot.js';
+import { renderRegionalRewardRows } from './regionalForge.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
 import { buildRiftStage } from '../data/riftStages.js';
@@ -323,6 +324,20 @@ function renderTrailChoice(stage) {
   rareHint.textContent = '再戦で自然出現したレア／エリートを倒して勝利すると、浅瀬・険路の装備いずれかを12%／6%で追加抽選（1戦1回、レア優先。浅瀬・険路選択時は専用抽選のみ）。入手記録は売却後も残ります。';
   lootJournal.appendChild(rareHint);
   panel.appendChild(lootJournal);
+  const forgeStatus = state.regionalForgeStatus?.(chapter.num);
+  if (forgeStatus) {
+    const forgeJournal = document.createElement('details');
+    const forgeHeading = document.createElement('summary');
+    const pending = forgeStatus.rewards.filter(r => r.canClaim).length;
+    forgeHeading.textContent = forgeStatus.region.name + 'セット 製作 ' + forgeStatus.crafted + '/3' +
+      (pending ? '　報酬 ' + pending + '件' : '');
+    forgeJournal.appendChild(forgeHeading);
+    const forgeHint = document.createElement('p');
+    forgeHint.textContent = '地域装備2・4・6種類を収集すると鍛冶屋「地域鍛造」でレシピ開放。発見した装備は素材に消費しません。';
+    forgeJournal.appendChild(forgeHint);
+    renderRegionalRewardRows(forgeJournal, chapter.num, () => renderTrailChoice(stage));
+    panel.appendChild(forgeJournal);
+  }
   document.getElementById('confirmStageRewards').after(panel);
 }
 

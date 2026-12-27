@@ -256,6 +256,9 @@
       "paths": [
         "js/data/equipment",
         "js/data/regionalLoot.js",
+        "js/data/regionalForge.js",
+        "js/patches/regionalForgeRuntime.js",
+        "js/screens/regionalForge.js",
         "js/patches/equipment",
         "js/data/affixes",
         "js/data/artifact",
