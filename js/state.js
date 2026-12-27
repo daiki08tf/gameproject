@@ -230,7 +230,7 @@ class StateManager {
       evasion: Math.min(CAPS_LAYER.EVASION_MAX, bonus.evasion + (affixStat.evasion || 0)),
     };
     const weaponItem = getItem(weaponId);
-    const affinity = weaponAffinityBonus(weaponItem, this.currentJob.weapon);
+    const affinity = this.hasWeaponAffinity(weaponItem?.weaponType) && weaponAffinityBonus(weaponItem, weaponItem.weaponType);
     if (affinity) stats[affinity.stat] = Math.round(stats[affinity.stat] * affinity.mult);
     return stats;
   }
@@ -622,8 +622,13 @@ class StateManager {
   isWeaponMastered(weaponType) { return this.weaponKillCount(weaponType) >= WEAPON_MASTERY_THRESHOLD; }
 
   // 現在の職業がその武器種を装備できるか（自分の得意武器 or マスター済みの武器種）
+  hasWeaponAffinity(weaponType) {
+    const job = this.currentJob;
+    return !!weaponType && (job.weapon === weaponType || !!job.weapons?.includes(weaponType));
+  }
+
   canUseWeaponType(weaponType) {
-    return this.currentJob.weapon === weaponType || this.isWeaponMastered(weaponType);
+    return this.hasWeaponAffinity(weaponType) || this.isWeaponMastered(weaponType);
   }
 
   addWeaponKill(weaponType) {

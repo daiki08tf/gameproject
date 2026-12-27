@@ -1353,6 +1353,7 @@ export const SKILLS = {
   },
   hero_blade_of_light: {
     id: 'hero_blade_of_light', name: '光の剣', type: 'damage', target: 'enemy',
+    targetBonus: { when:'bossOrElite', power:6 },
     power: 9.6, mpCost: 22, cooldownTurns: 3,
   },
 };

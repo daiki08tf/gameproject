@@ -954,6 +954,17 @@ export class BattleEngine {
     return t ? [t] : [];
   }
 
+  // Late physical accessories can dwarf staff MAG. Convert a fraction of
+  // the gap for offensive spells only, leaving healing and base stats intact.
+  techniqueStat(tech) {
+    if (tech.hybrid) return this._hybridTechniquePower();
+    if (!tech.magic) return this._effectiveAtk();
+    const mag = this._effectiveMag();
+    if (!['staff','rod'].includes(this.weaponType) ||
+        !['mage','archmage','priest','sage'].includes(this.job.id)) return mag;
+    return mag + 0.30 * Math.max(0, this._effectiveAtk() - mag);
+  }
+
   _hybridTechniquePower() {
     const atk=this._effectiveAtk(), mag=this._effectiveMag();
     return this.job.id==='spellblade' ? Math.max(atk,mag)*0.8+Math.min(atk,mag)*0.2 : (atk+mag)/2;
@@ -964,8 +975,7 @@ export class BattleEngine {
     if (tech.target === 'randomEnemies') { this._resolveTechniqueDamageRandom(tech, result); return; }
     // hybrid：パラディン/魔法剣士/森の吟遊詩人等、ATKとMAGを両方参照する
     // ハイブリッド攻撃（新フィールド。既存のmagic:trueとは独立に扱う）
-    const statValue = tech.hybrid ? this._hybridTechniquePower()
-      : (tech.magic ? this._effectiveMag() : this._effectiveAtk());
+    const statValue = this.techniqueStat(tech);
     const hits = tech.hits || 1;
     const pressureMult = this._c1VanguardSpend(tech);
     const targets = this._resolveTargets(tech, targetId);
@@ -1050,7 +1060,7 @@ export class BattleEngine {
   // 敵を選び直す（過剰乱数防止のためhit数自体は固定・SPD等に依存しない）
   _resolveTechniqueDamageRandom(tech, result) {
     const hits = tech.hits || 1;
-    const statValue = tech.magic ? this._effectiveMag() : this._effectiveAtk();
+    const statValue = this.techniqueStat(tech);
     for (let i = 0; i < hits; i++) {
       const alive = this.aliveEnemies;
       if (alive.length === 0) break;

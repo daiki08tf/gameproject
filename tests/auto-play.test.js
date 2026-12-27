@@ -212,3 +212,20 @@ test('tactics use different healing thresholds and conserve MP',()=>{
   assert.equal(chooseCommand(engine,null,'rush').techId,'fire');
   assert.equal(chooseCommand(engine,null,'save').techId,'cure');
 });
+
+test('auto weighs hits and target bonuses, avoids overspending on low HP and keeps paid skills manual',()=>{
+  const target={id:1,hp:1000};
+  const e={player:{hp:100,maxHp:100,atk:10},aliveEnemies:[target],
+    availableSkills:()=>[
+      {id:'basic',type:'damage',power:3,mpCost:2},
+      {id:'multi',type:'damage',power:2,hits:2,mpCost:8},
+      {id:'finisher',type:'damage',power:2,mpCost:10,targetBonus:{when:'bossOrElite',power:6}},
+      {id:'gold',type:'damage',power:50,goldCostPct:.01}],
+    availableSpells:()=>[],_probeTechnique:()=>({ok:true}),
+    _targetBonusPower:BattleEngine.prototype._targetBonusPower};
+  assert.equal(chooseCommand(e,null,'rush').techId,'multi');
+  target.boss=true;
+  assert.equal(chooseCommand(e).techId,'finisher');
+  target.hp=5;
+  assert.equal(chooseCommand(e).techId,'basic');
+});

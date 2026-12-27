@@ -219,11 +219,14 @@ function actCompanions(engine,predicate){const events=[];for(const c of livingCo
 function summonSpirit(engine,events){
   if(engine.job?.id!=='spiritking'||engine.round<=0||engine.round%4||
      engine._spiritRound===engine.round||!engine.aliveEnemies.length)return;
-  const target=engine.aliveEnemies[0];
+  const target=engine.aliveEnemies.find(x=>x.boss||x.elite)||engine.aliveEnemies[0];
   engine._spiritRound=engine.round;
   const power=Math.max(engine._effectiveAtk(),engine._effectiveMag())*1.2;
   const {damage,critical}=engine.calculateDamage(power,target);
   const kill=engine._applyRawDamageAndReward(target,damage);
+  if(!target.dead && !(target.vulnerable?.turnsLeft>0)){
+    target.vulnerable={pct:0.10,turnsLeft:3};
+  }
   events.push({type:'playerAction',result:{action:'skill',name:'精霊召喚・星の矢',
     techType:'damage',targets:[{targetId:target.id,targetName:target.name,damage,critical,
       defeated:target.dead,effects:[],kill}]}});

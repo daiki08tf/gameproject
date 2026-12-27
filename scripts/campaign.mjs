@@ -41,6 +41,7 @@ if(process.env.COMPARE){
      state.data=JSON.parse(snapshot);
      state.data.jobs[job.id]={...state.data.jobs.warrior};
      state.data.currentJobId=job.id;
+     if(process.env.REEQUIP==="1")state.autoEquipBest();
      const first=state.data.companionParty[0];
      const level=state.data.companionInstances[first].level;
      seed=87;

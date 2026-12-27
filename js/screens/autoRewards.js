@@ -64,10 +64,11 @@ export function handleGear(t, result, startSeq, equip, sell, player=state) {
       continue;
     }
     const item = getItem(id), inst = player.equipmentInstance(id);
+    const profile = player.equipmentDecisionProfile?.(id);
     if (!inst || !item || item.rarity!=='normal' || item.unique || item.setId || item.setName ||
         (inst.rank && inst.rank!=='normal') || inst.affixes?.length || inst.legendaryEffectId ||
         inst.curseId || inst.targetFarmHit || inst.greaterAffixCount ||
-        player.equipmentDecisionProfile?.(id)?.strategicPct !== 0 ||
+        (profile?.itemBonusPct ?? profile?.strategicPct) !== 0 ||
         player.isItemFavorite(id) || player.isItemLocked(id) || !player.canSellOrDismantle(id)) continue;
     const price = player.sellItem(id,1);
     if (price !== false) { t.sold++; t.proceeds+=price; }

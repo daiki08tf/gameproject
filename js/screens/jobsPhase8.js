@@ -34,7 +34,8 @@ function card(job,legacy=false) {
     </button>
     <button class="job-card-btn" data-job-switch="${id}" ${disabled?'disabled':''}>${active?'使用中':!unlocked?'未解放':'転職'}</button>
     ${!opened?'':`<div class="phase8-job-detail">
-      <p>${job.desc||''}</p><p>得意武器　${WEAPON_TYPES[job.weapon]?.name||job.weapon||'—'}</p>
+      <p>${job.desc||''}</p><p>得意武器　${(job.weapons||[job.weapon]).map(w=>WEAPON_TYPES[w]?.name||w||'—').join('・')}</p>
+      ${['mage','archmage','priest','sage'].includes(id)?'<p>杖・錫杖での攻撃呪文は、攻撃力が魔力を上回ると差の30%を魔力に加算。</p>':''}
       <p>${techniques}</p>${unlocked&&!legacy?routes(job):''}
     </div>`}
   </article>`;

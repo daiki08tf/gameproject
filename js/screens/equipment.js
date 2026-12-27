@@ -241,7 +241,7 @@ function statLine(item, id) {
   const parts = [stats];
   if (item.weaponType) {
     const wt = WEAPON_TYPES[item.weaponType];
-    const match = state.currentJob.weapon === item.weaponType;
+    const match = state.hasWeaponAffinity(item.weaponType);
     parts.push(`${wt.name}${match ? '（適性◎+8%）' : ''}`);
     const enhLv = state.weaponEnhanceLevel(id);
     if (enhLv > 0) parts.push(`強化Lv.${enhLv}（+${enhLv * 5}%）`);

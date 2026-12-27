@@ -72,6 +72,21 @@ if(process.argv.includes('--careers')){
     const e=new BattleEngine('1-1');
     assert.equal(e.job.name,j.name);
     assert.ok(Number.isFinite(e.player.hp)&&e.player.hp>0);
+    for(const w of j.weapons||[j.weapon]){
+      assert.ok(state.canUseWeaponType(w)&&state.hasWeaponAffinity(w),j.id+' '+w);
+    }
+    if(j.id==='priest'){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      assert.ok(e.availableSpells().some(t=>t.id==='priest_light'));
+      e.player.atk=100;e.player.mag=10;e.weaponType='rod';
+      assert.equal(e.techniqueStat({magic:true}),37);
+      e.weaponType='sword';
+      assert.equal(e.techniqueStat({magic:true}),10);
+      const previous=state.data.equipped.weapon;state.data.equipped.weapon=null;
+      e.weaponType=null;e.player.atk=e.player.mag;
+      assert.equal(chooseCommand(e).techId,'priest_light');
+      state.data.equipped.weapon=previous;
+    }
     if(j.id==='treasurehunter'){
       if(!e.aliveEnemies.length)e.beginNextEncounter();
       e.player.mp=e.player.maxMp=100;
@@ -88,6 +103,7 @@ if(process.argv.includes('--careers')){
       for(const enemy of e.aliveEnemies)enemy.maxHp=enemy.hp=1e9;
       const out=e.advanceTurn({type:'attack',targetId:e.aliveEnemies[0].id});
       assert.equal(out.events.filter(x=>x.result?.name==='精霊召喚・星の矢').length,1);
+      assert.ok(e.aliveEnemies.some(x=>x.vulnerable?.turnsLeft===3));
     }
   }
   reset();

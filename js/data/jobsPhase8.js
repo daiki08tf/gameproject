@@ -1,6 +1,7 @@
 // The full historical catalog stays readable for saves, technique IDs and fusion metadata.
 // Only the six paths below participate in normal career progression.
 import { allJobs as legacyAllJobs, getJob as legacyGetJob, computeStats as legacyComputeStats, TIER_INFO } from './jobs.js';
+import { SPELLS } from './spells.js';
 import { fusionRuntimeJobs } from './fusionRuntime.js';
 import { computeC1JobStats, getC1RuntimeJob, C1_TO_LEGACY_HOST } from './jobIdentityMigration.js';
 
@@ -43,6 +44,7 @@ const titles={
   hunter:'魔物使い',beasttamer:'魔獣使い',spiritking:'召喚士',
 };
 const descriptions={
+  priest:'光弾で攻撃し、傷ついたら回復呪文で立て直す。',
   paladin:'聖盾で守りを固め、回復と反撃を両立する。',
   fistsaint:'連続攻撃を重ねて連環拳の威力を引き出す。',
   archmage:'炎・氷・雷の上位呪文で敵を一掃する。',
@@ -52,10 +54,10 @@ const descriptions={
   treasurehunter:'発掘と目利きで戦利品を集める。くらやみ斬りで弱らせ、影狩りで追撃する。',
   hunter:'弓で敵を足止めし、仲間の攻撃威力を10%上げる。',
   beasttamer:'獣化と咆哮で前線を支え、仲間の攻撃威力を25%上げる。',
-  spiritking:'精霊の矢と号令を使う。4ターンごとに精霊を召喚して追撃する。',
+  spiritking:'精霊の矢と号令を使う。4ターンごとに精霊が追撃し、敵に印を付けて乱れ矢を強化する。',
   battlemaster:'破甲撃で防御を崩し、HP半分以下で攻撃力が20%上がる。',
   pope:'祈りと聖域で守りを固め、神罰で反撃する。',
-  hero:'異なる3系統を極めた者。剣技と号令で戦う。',
+  hero:'異なる3系統を極めた者。光の剣はボスと強敵に追加ダメージを与える。',
 };
 function career(id,tier,parent){
   const base=ARCHIVE.get(id);
@@ -66,7 +68,10 @@ function career(id,tier,parent){
         {...ARCHIVE.get('thief').skills.find(s=>s.id==='thief_dark_slash'),cooldownTurns:1},
         {...ARCHIVE.get('scoutmaster').skills.find(s=>s.id==='scoutmaster_shadowhunt'),learnLevel:20}])
     : base.skills;
-  return Object.freeze({...base,skills,tier,name:titles[id]||base.name,desc:descriptions[id]||base.desc,
+  const spells=id==='priest'
+    ? Object.freeze([...base.spells,{...SPELLS.priest_light,learnLevel:1}])
+    : base.spells;
+  return Object.freeze({...base,skills,spells,tier,name:titles[id]||base.name,desc:descriptions[id]||base.desc,
     requires:Object.freeze(parent?[parent]:[]),requiresCount:undefined});
 }
 const ALL=Object.freeze([

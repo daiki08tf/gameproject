@@ -26,10 +26,20 @@ export function chooseCommand(engine, selected, plan='balanced', rules) {
   }
   const attacks = options.filter(o => o.tech.type === 'damage' && (plan !== 'save' || !o.tech.mpCost));
   const group = enemies.length > 1 && attacks.find(o => o.tech.target === 'allEnemies');
-  const pick = group || attacks[0];
+  // Score usable attacks without consuming RNG or mutating combat state.
+  const stat = t => engine.techniqueStat?.(t) ?? (t.magic ? engine.player.mag : engine.player.atk) ?? 1;
+  function score({tech:t}) {
+    const bonus = t.targetBonus ? engine._targetBonusPower?.(t.targetBonus,target) || 0 : 0;
+    const raw = stat(t) * ((t.power ?? 1) + bonus) * (t.hits || 1);
+    const useful = t.target === 'allEnemies' ? raw : Math.min(raw,target.hp ?? Infinity);
+    return useful / (1 + (t.mpCost || 0) * (plan === 'rush' ? 0 : 0.012));
+  }
+  const pool = group ? attacks.filter(o=>o.tech.target==='allEnemies') : attacks;
+  const burst = target.boss || target.elite || plan === 'rush';
+  const pick = !burst ? pool[0] : pool.reduce((best,o)=>!best || score(o)>score(best) ? o : best,null);
   // Allow utility buffs to refresh every third round even in a physical loadout.
   if (!group && pick?.tech.magic && pick.tech.target === 'enemy' &&
-      engine.player.mag * pick.tech.power * (pick.tech.hits || 1) < engine.player.atk * 0.75 &&
+      stat(pick.tech) * pick.tech.power * (pick.tech.hits || 1) < engine.player.atk * 0.75 &&
       (!pick.tech.selfBuff || engine.round % 3 !== 0)) {
     return { type: 'attack', targetId: target.id };
   }

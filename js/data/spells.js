@@ -43,6 +43,10 @@ export const SPELLS = {
   // ---------------------------------------------------------
   // 僧侶：回復・防御・継戦能力。
   // ---------------------------------------------------------
+  priest_light: {
+    id:'priest_light', name:'光弾', type:'damage', target:'enemy', magic:true,
+    power:2.4, mpCost:4, cooldownTurns:0,
+  },
   priest_heal: {
     id: 'priest_heal', name: 'ヒール', type: 'heal', target: 'self',
     healPct: 0.22, mpCost: 8, cooldownTurns: 0,

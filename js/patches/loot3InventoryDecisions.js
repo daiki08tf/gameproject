@@ -6,6 +6,7 @@
    hits receive a bounded strategic bonus so a tiny flat-stat upgrade cannot
    silently erase a meaningful build piece.
    ============================================================ */
+import { EQUIPMENT_LAYER } from '../data/balance.js';
 import { state } from '../state.js';
 import { getItem, powerScore, SLOTS } from '../data/equipment.js';
 import { equipment3Presentation } from '../data/equipment3Presentation.js';
@@ -44,9 +45,20 @@ export function decisionProfile(target, id) {
 
   // Keep this bounded. Build awareness should protect meaningful pieces from
   // marginal stat gains, not make an obsolete low-IP item beat a huge upgrade.
+  // Affinity is contextual, not a rare affix that should block duplicate sales.
+  const itemBonusPct = Math.min(0.35, strategicPct);
+  if (item.slot === 'weapon' && target.hasWeaponAffinity?.(item.weaponType)) {
+    strategicPct += EQUIPMENT_LAYER.WEAPON_AFFINITY_BONUS;
+    reasons.push('得意武器');
+    if (item.effects?.some(e=>e.kind==='lifesteal') &&
+        !target.currentJob?.spells?.some(t=>t.type==='heal')) {
+      strategicPct += 0.12;
+      reasons.push('吸命');
+    }
+  }
   strategicPct = Math.min(0.35, strategicPct);
   const strategic = Number.isFinite(raw) ? raw * (1 + strategicPct) : raw;
-  return { raw, strategic, strategicPct, reasons, presentation: p };
+  return { raw, strategic, strategicPct, itemBonusPct, reasons, presentation: p };
 }
 
 state.equipmentDecisionProfile = function equipmentDecisionProfile(id) {
