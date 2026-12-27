@@ -4,6 +4,7 @@ import { regionalLootSources, regionalClearCandidates, regionalLootCount } from 
 import { renderRegionalRewardRows } from './regionalForge.js';
 import { renderRegionalCommissionBoard, regionalCommissionHint } from './regionalCommissionBoard.js';
 import { renderRegionalChallengeBoard, regionalChallengeRewardHint } from './regionalChallengeBoard.js';
+import {renderRegionalDevelopmentBoard} from './regionalDevelopmentBoard.js';
 import { regionalCompanionRegion, REGIONAL_COMPANION_REGIONS, regionalTrailSpecies, REGIONAL_VARIANT } from '../data/regionalCompanions.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
@@ -175,7 +176,7 @@ export function renderStageSelect(chapterIndex, onPick) {
   if (screenEl && screenEl.dataset.chapterNum !== String(chapter.num)) screenEl.dataset.chapterNum = String(chapter.num);
   const list = document.getElementById('stageList');
   list.innerHTML = '';
-  if (/^ch\d+$/.test(chapter.id)){renderRegionalCommissionBoard(list,chapter.num);renderRegionalChallengeBoard(list,chapter,onPick);}
+  if (/^ch\d+$/.test(chapter.id)){renderRegionalCommissionBoard(list,chapter.num);renderRegionalChallengeBoard(list,chapter,onPick);renderRegionalDevelopmentBoard(list,chapter.num);}
   chapter.stages.forEach((stage, stageIndex) => {
     if (!isStageDiscovered(chapter, stage, stageIndex)) return;
     const cleared = state.isStageCleared(stage.id);

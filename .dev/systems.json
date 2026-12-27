@@ -351,6 +351,9 @@
       "paths": [
         "js/data/regionalExpeditions.js",
         "js/data/regionalIndustry.js",
+        "js/data/regionalDevelopment.js",
+        "js/patches/regionalDevelopmentRuntime.js",
+        "js/screens/regionalDevelopmentBoard.js",
         "js/patches/regionalIndustryRuntime.js",
         "js/patches/regionalIndustryUi.js",
         "js/patches/regionalExpeditionRuntime.js",

@@ -759,6 +759,168 @@ if(process.argv.includes('--regional-commissions')){
   console.log('Regional commission checks passed: 48 chapters, 288 quests, 192 contracts, 144 events, '+battles+' real clears, repeat/cancel/reload and UI');
   process.exit();
 }
+if(process.argv.includes('--regional-development')){
+  const {REGIONAL_DEVELOPMENT_REGIONS:R,REGIONAL_DEVELOPMENT_EQUIPMENT:E}=await import('../js/data/regionalDevelopment.js');
+  const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');
+  const {regionalChallengesForChapter}=await import('../js/data/regionalChallenges.js');
+  const {getItem,allItems}=await import('../js/data/equipment.js');
+  const {renderRegionalDevelopmentBoard}=await import('../js/screens/regionalDevelopmentBoard.js');
+  assert.equal(R.length,48);assert.equal(E.length,96);
+  assert.equal(allItems().filter(i=>i.regionalDevelopmentLoot).length,96);
+  assert.ok(E.every(e=>getItem(e.id)===e&&e.unique));
+  assert.ok(CHAPTERS.every(c=>c.stages.every(s=>(s.dropTable||[]).every(r=>!getItem(r.itemId)?.regionalDevelopmentLoot))));
+  for(const [k,expected,name] of [['projects',240,'name'],['residents',144,'fullName'],['services',240,'name']]){
+    assert.equal(R.flatMap(r=>r[k]).length,expected);
+    assert.equal(new Set(R.flatMap(r=>r[k].map(x=>x[name]))).size,expected);
+  }
+  assert.equal(R.flatMap(r=>r.rewards).length,240);
+  assert.equal(new Set(E.map(e=>e.name)).size,96);
+  function setup(){
+    state.data=JSON.parse(initial);
+    state.data.gold=10000000;state.data.manastone=100000;state.data.weaponEssence=100000;
+    state.data.settlementMaterials={wood:10000,ore:10000,hide:10000,veilstone:10000};
+    Object.assign(state.data.settlementBuildings,{hall:15,ranch:10,market:10,watch:10,inn:10});
+    state.data.ranchFacilities={...state.data.ranchFacilities,research:4,training:5,incubator:2};
+  }
+  const funds=()=>({gold:state.data.gold,manastone:state.data.manastone,essence:state.data.weaponEssence,materials:{...state.data.settlementMaterials},goods:{...state.data.settlementBuildings.__settlement3?.production?.goods}});
+  function delta(before,cost={},reward={}){
+    const after=funds();
+    for(const k of ['gold','manastone','essence'])assert.equal(after[k],before[k]-(cost[k]||0)+(reward[k]||0),k);
+    for(const k of ['materials','goods']){
+      const keys=new Set([...Object.keys(before[k]),...Object.keys(after[k]),...Object.keys(cost[k]||{}),...Object.keys(reward[k]||{})]);
+      for(const id of keys)assert.equal(after[k][id]||0,(before[k][id]||0)-(cost[k]?.[id]||0)+(reward[k]?.[id]||0),k+' '+id);
+    }
+  }
+  const status=n=>state.regionalDevelopmentStatus(n);
+  function reload(){state.save();state.data=state._load();}
+  function step(n){for(let i=0;i<n;i++)state.advanceSettlementCycle();}
+  function expedition(n,mission,members){
+    const r=state.dispatchRegionalExpedition(n,mission,members);assert.ok(r.ok,JSON.stringify(r));
+    step(r.run.targetCycle-r.run.startCycle);assert.ok(state.claimRegionalExpedition(r.run.id).ok);
+  }
+  let projects=0,claims=0,items=0,services=0,residents=0,wardens=0;
+  function build(n,id){
+    const p=status(n).projects.find(p=>p.id===id);
+    assert.ok(p.canComplete,JSON.stringify({chapter:n,rank:p.rank,rep:status(n).reputation,necessary:p.reputation,conditions:p.requirements}));
+    const before=funds(),out=state.completeRegionalDevelopmentProject(n,id);assert.ok(out.ok);delta(before,p.cost);
+    assert.equal(status(n).rank,p.rank);projects++;
+    assert.ok(!state.completeRegionalDevelopmentProject(n,id).ok);
+    const reward=status(n).rewards.find(r=>r.rank===p.rank),b=funds();
+    assert.ok(reward.canClaim);
+    const result=state.claimRegionalDevelopmentReward(n,reward.id);assert.ok(result.ok);delta(b,{},reward.grant);claims++;
+    if(reward.itemId){
+      assert.equal(state.data.inventory[reward.itemId],1);
+      assert.equal(result.itemId,reward.itemId);items++;
+      const def=getItem(reward.itemId),slot=def.slot==='accessory'?'accessory1':def.slot;
+      assert.ok(state.equipItem(slot,def.id));assert.equal(state.data.equipped[slot],def.id);
+      if(def.effects?.length)assert.ok(state.getEquippedEffects().some(e=>e.name===def.effects[0].name));
+    }
+    assert.ok(!state.claimRegionalDevelopmentReward(n,reward.id).ok);reload();
+    assert.equal(status(n).rank,p.rank);
+    assert.ok(status(n).rewards.find(r=>r.id===reward.id).claimed);
+  }
+  function service(n,id){
+    const p=status(n).services.find(x=>x.id===id);assert.ok(p.canUse,JSON.stringify({n,id,p}));
+    const before=funds(),r=state.useRegionalDevelopmentService(n,id);assert.ok(r.ok);delta(before,p.cost,p.reward);
+    assert.equal(status(n).services.find(x=>x.id===id).credits,p.credits-1);services++;
+  }
+  function upgrade(n,id){assert.ok(state.upgradeRegionalIndustry(n,id).ok);}
+  function craft(n,id,batch){const q=state.craftRegionalIndustry(n,id,batch);assert.ok(q.ok,JSON.stringify(q));}
+  function challenge(n){
+    const def=regionalChallengesForChapter(n)[0],engine=new BattleEngine(def.id);
+    engine.player.hp=engine.player.maxHp=engine.player.atk=engine.player.mag=1e11;
+    for(let i=0;i<500&&!engine.over;i++){
+      if(!engine.aliveEnemies.length)engine.beginNextEncounter();
+      engine.advanceTurn(chooseCommand(engine,null,'custom'));
+    }
+    assert.ok(engine.finalResult?.cleared,def.id);assert.ok(state.data.regionalChallengeRecords[def.id].clears>0);wardens++;
+  }
+  let seed=70;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let a=1;a<=48;a+=2){
+    setup();
+    for(const n of [a,a+1]){
+      const ch=CHAPTERS.find(ch=>ch.id==='ch'+n),normal=ch.stages.filter(s=>/^\d+-\d+$/.test(s.id));
+      assert.equal(status(n).rank,0);assert.equal(status(n).reputation,0);
+      assert.ok(!state.completeRegionalDevelopmentProject(n,'camp').ok);
+      assert.ok(!state.claimRegionalDevelopmentReward(n,'rank1').ok);
+      assert.ok(!state.useRegionalDevelopmentService(n,'provisions').ok);
+      const newRegion=state.data.settlementBuildings.__settlement3?.regionalDevelopment?.regions?.['ch'+n];
+      assert.equal(newRegion,undefined);
+      state.recordStageResult(normal[0].id,true);assert.ok(status(n).reputation>=2);
+      const rep=status(n).reputation;state.recordStageResult(normal[0].id,true);assert.equal(status(n).reputation,rep);
+      const oldGold=state.data.gold;state.data.gold=0;
+      assert.ok(!state.completeRegionalDevelopmentProject(n,'camp').ok);assert.equal(status(n).rank,0);
+      state.data.gold=oldGold;
+      build(n,'camp');assert.equal(status(n).residents.filter(r=>r.joined).length,1);
+      service(n,'provisions');assert.ok(!state.useRegionalDevelopmentService(n,'provisions').ok);
+      assert.ok(!state.completeRegionalDevelopmentProject(n,'survey').ok);
+      for(const st of normal)state.recordStageResult(st.id,true);
+      state.data.trailJournal ||= {};
+      state.data.trailJournal[ch.id]={clues:3,marks:3,seen:63,lootMask:63,forgeMask:7,rewardMask:15};
+      // Historical discovery/forge bits count immediately, not via a new duplicated counter.
+      assert.ok(status(n).categories.find(r=>r.id==='collection').points>=21);
+      assert.ok(state.claimRegionalQuest(n,'survey').ok);
+      assert.ok(state.claimRegionalQuest(n,'paths').ok);
+      assert.ok(state.resolveRegionalEvent(n,'brook','record').ok);
+      build(n,'survey');service(n,'archive');
+      assert.ok(!state.completeRegionalDevelopmentProject(n,'market').ok);
+      const c=regionalCompanionRegion(n).wild.map(x=>state.createCompanion(x.id));
+      expedition(n,'gather',[c[0]]);expedition(n,'survey',[c[1]]);
+      assert.ok(state.secureRegionalTradeRoute(n).ok);assert.ok(state.buyRegionalTradeOffer(n,'gather').ok);
+      build(n,'market');assert.equal(status(n).residents.filter(r=>r.joined).length,2);
+      assert.ok(!state.completeRegionalDevelopmentProject(n,'guild').ok);
+      upgrade(n,'refinery');craft(n,'refinery_standard',10);craft(n,'refinery_standard',10);
+      service(n,'market');
+      upgrade(n,'workshop');craft(n,'workshop_standard',10);craft(n,'workshop_standard',3);
+      build(n,'guild');assert.equal(status(n).residents.filter(r=>r.joined).length,3);residents+=3;
+      assert.ok(state.deliverRegionalIndustry(n,'works').ok);service(n,'guild');
+      assert.ok(!state.completeRegionalDevelopmentProject(n,'council').ok);
+      state.data.trailJournal[ch.id].marks=7;
+      expedition(n,'sanctum',[c[0],c[2]]);assert.ok(state.buyRegionalTradeOffer(n,'sanctum').ok);
+      upgrade(n,'atelier');craft(n,'atelier_standard',5);
+      assert.ok(state.deliverRegionalIndustry(n,'specialty').ok);
+      assert.ok(!status(n).projects[4].requirements.find(c=>c.id==='challenge').met);
+      assert.ok(!state.completeRegionalDevelopmentProject(n,'council').ok);
+      const before=status(n).categories.find(r=>r.id==='challenge').points;challenge(n);
+      assert.equal(status(n).categories.find(r=>r.id==='challenge').points,before+6);
+      build(n,'council');assert.equal(status(n).rank,5);
+      assert.ok(!state.useRegionalDevelopmentService(n,'council').ok);
+    }
+    for(const n of [a,a+1]){
+      assert.ok(state.deliverRegionalIndustry(n,'network').ok);
+      service(n,'council');assert.ok(!state.useRegionalDevelopmentService(n,'council').ok);
+    }
+    reload();
+    assert.equal(state.regionalDevelopmentSummary().completed,2);assert.equal(state.regionalDevelopmentSummary().totalProjects,10);
+    for(const n of [a,a+1]){
+      assert.equal(status(n).rank,5);
+      assert.ok(status(n).rewards.every(r=>r.claimed));
+      assert.ok(status(n).reputation<=status(n).maxReputation);
+      assert.equal(status(n).services.find(x=>x.id==='council').purchased,1);
+    }
+  }
+  // Existing UI event bindings and old save with prior milestones, no direct new progress flags.
+  setup();state.recordStageResult(CHAPTERS[0].stages[0].id,true);
+  function node(tag='div'){
+    const e={tag,children:[],style:{},dataset:{},value:'',textContent:'',listeners:{},
+      appendChild(x){this.children.push(x);return x;},setAttribute(){},addEventListener(k,fn){this.listeners[k]=fn;}};
+    Object.defineProperty(e,'innerHTML',{set(){e.children=[];}});return e;
+  }
+  const orig=document.createElement;document.createElement=node;
+  const flatten=n=>[n,...n.children.flatMap(flatten)],board=renderRegionalDevelopmentBoard(node(),1);
+  const all=()=>flatten(board);
+  const project=all().find(e=>e.textContent==='開拓計画を実行');assert.equal(project.disabled,false);project.listeners.click();
+  assert.equal(status(1).rank,1);
+  const claim=all().find(e=>e.textContent==='到達報酬を受取');assert.equal(claim.disabled,false);claim.listeners.click();
+  const use=all().find(e=>e.textContent==='施設サービスを利用');assert.equal(use.disabled,false);use.listeners.click();
+  assert.equal(status(1).services[0].purchased,1);
+  const home=renderRegionalDevelopmentBoard(node());
+  const select=flatten(home).find(e=>e.tag==='select');select.value='2';select.listeners.change();
+  assert.ok(flatten(home).some(e=>e.textContent.includes('未開拓 Lv.0/5')));
+  document.createElement=orig;
+  console.log('Regional development checks passed: 48 chapters, '+projects+' projects, '+claims+' rank rewards, '+items+' fixed civic gear, '+residents+' residents, '+services+' services, '+wardens+' real boss clears, historical reputation, reload and UI');
+  process.exit();
+}
 if(process.argv.includes('--regional-industry')){
   const {REGIONAL_INDUSTRY_REGIONS:R,REGIONAL_INDUSTRY_GOODS:G}=await import('../js/data/regionalIndustry.js');
   const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');

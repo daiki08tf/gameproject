@@ -26,6 +26,7 @@ import { CP3_REWARDS } from './contentPackIIIB.js';
 import { OBSERVED_BRANCH_EQUIPMENT } from './observedBranchEquipment.js';
 import { buildRegionalLootItems } from './regionalLoot.js';
 import { REGIONAL_CHALLENGE_EQUIPMENT } from './regionalChallenges.js';
+import { REGIONAL_DEVELOPMENT_EQUIPMENT } from './regionalDevelopment.js';
 import { OBSERVED_BRANCH_EQUIPMENT_II } from './observedBranchEquipmentII.js';
 
 export const RARITY={normal:{label:'ノーマル',color:'#b9c0cc',mult:EQUIPMENT_LAYER.RARITY_MULT.normal},rare:{label:'レア',color:'#4ac2e8',mult:EQUIPMENT_LAYER.RARITY_MULT.rare},epic:{label:'エピック',color:'#b06ef2',mult:EQUIPMENT_LAYER.RARITY_MULT.epic},legendary:{label:'レジェンド',color:'#f2c94c',mult:EQUIPMENT_LAYER.RARITY_MULT.legendary},mythic:{label:'神話',color:'#ff6ec7',mult:EQUIPMENT_LAYER.RARITY_MULT.mythic},relic:{label:'遺物',color:'#8be8c8',mult:EQUIPMENT_LAYER.RARITY_MULT.relic},primordial:{label:'原初',color:'#ffd9a0',mult:EQUIPMENT_LAYER.RARITY_MULT.primordial}};
@@ -49,6 +50,7 @@ for(const w of WEAPON_CODEX_ITEMS)ITEMS.set(w.id,w);for(const w of BOSS_WEAPON_I
 // Additional chapter-local target farms; never insert them into the old random tables.
 for(const item of buildRegionalLootItems([{num:1,weaponType:'sword'},...EQUIPMENT_CHAPTER_SPECS]))ITEMS.set(item.id,item);
 for(const item of REGIONAL_CHALLENGE_EQUIPMENT)ITEMS.set(item.id,item);
+for(const item of REGIONAL_DEVELOPMENT_EQUIPMENT)ITEMS.set(item.id,item);
 export function baseItemId(id){if(typeof id!=='string')return id;const i=id.indexOf('#');return i===-1?id:id.slice(0,i);}export function getItem(id){const base=baseItemId(id);return ITEMS.get(base)||bountyUniqueById(base)||huntUniqueById(base);}export function allItems(){return[...ITEMS.values(),...BOUNTY_UNIQUES,...HUNT_UNIQUES]}export function itemsBySlot(slot){return allItems().filter(i=>i.slot===slot)}
 export function powerScore(item){if(!item)return 0;const w={hp:.5,mp:.5,atk:2,def:2,mag:2,spd:1.5,crit:1.5};let s=0;for(const k in item.stats)s+=(item.stats[k]||0)*(w[k]||1);if(item.effects&&item.effects.length)s+=15*item.effects.length;return s;}
 export function weaponAffinityBonus(weaponItem,jobWeaponType){if(!weaponItem||!weaponItem.weaponType||weaponItem.weaponType!==jobWeaponType)return null;const wt=WEAPON_TYPES[weaponItem.weaponType];return{stat:wt.affinityStat,mult:1+AFFINITY_BONUS};}
