@@ -31,6 +31,7 @@ import { findStage, trailView, trailOutcome } from './data/stages.js';
 import { ENEMY_TYPES } from './data/enemies.js';
 import { getItem, RARITY, rarityIndex } from './data/equipment.js';
 import { getRune } from './data/runes.js';
+import { SETTLEMENT_MATERIALS } from './data/settlement.js';
 import { DAMAGE_BUCKET, ECONOMY, ABYSS_EXPANSION_LAYER, WEAPON_CODEX_LAYER, CAPS_LAYER, BOSS_AI_LAYER, resolveBossAIProfile, TEXT_BATTLE_LAYER, HUNT_LAYER } from './data/balance.js';
 import { huntUniquesForChapter } from './data/huntUniques.js';
 import { ROAMERS, pickRoamerForChapter, roamerTemplate } from './data/roamers.js';
@@ -296,6 +297,8 @@ export class BattleEngine {
       foe.rareIdentity = true;
       foe.hp = foe.maxHp = Math.ceil(foe.maxHp * this.trailPath.hp);
       foe.atk = Math.ceil(foe.atk * this.trailPath.atk);
+      if (this.trailPath.def) foe.def = Math.ceil(foe.def * this.trailPath.def);
+      if (this.trailPath.spd) foe.spd = Math.ceil(foe.spd * this.trailPath.spd);
       return foe;
     } finally {
       this._enteringTrail = false;
@@ -2522,7 +2525,10 @@ export class BattleEngine {
             const gained = extra ? state.gainGold(extra) : 0;
             stageGold += gained;
             if (outcome.stones) state.addManastone(outcome.stones);
-            trailMessage = outcome.message + (extra ? '　+' + gained + 'G' : '');
+            const supplies = outcome.materials ? state.addSettlementMaterials?.(outcome.materials) || {} : {};
+            const materialText = Object.entries(supplies).map(([key, amount]) => SETTLEMENT_MATERIALS[key].name + ' +' + amount).join('／');
+            trailMessage = outcome.message + (extra ? '　+' + gained + 'G' : '') +
+              (materialText ? '　秘境の回収物：' + materialText : '');
             state.save();
           }
           firstClear = res.wasFirstClear;

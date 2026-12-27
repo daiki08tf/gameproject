@@ -3,13 +3,13 @@
     "schemaVersion": 1,
     "generator": "scripts/dev/map.mjs",
     "git": {
-      "branch": "unknown",
-      "head": "unknown",
+      "branch": "master",
+      "head": "0a6e17a",
       "remote": null
     },
     "fileCounts": {
-      "total": 1116,
-      "code": 961,
+      "total": 1117,
+      "code": 962,
       "tests": 378
     }
   },
@@ -115,6 +115,7 @@
         "progression",
         "runes",
         "screens",
+        "settlement",
         "ui",
         "world"
       ],
@@ -860,6 +861,7 @@
         "js/data/storyChapters35.js",
         "js/data/storyChapters36.js",
         "js/data/storyChapters40to41.js",
+        "js/data/trailSanctums.js",
         "js/data/world2Stages.js",
         "js/patches/denlordLords.js"
       ],
@@ -2721,6 +2723,7 @@
       ],
       "dependents": [
         "adventure4",
+        "engine",
         "screens",
         "tests",
         "tooling",
@@ -2728,6 +2731,7 @@
         "world"
       ],
       "importers": [
+        "js/battleEngine.js",
         "js/patches/adventureWorld4LivingWorldRuntime.js",
         "js/patches/adventureWorld4RealmRegionRuntime.js",
         "js/patches/ch1RumorThreads.js",
@@ -2762,6 +2766,7 @@
         "js/patches/worldClimate.js",
         "js/patches/worldMapUi.js",
         "js/screens/result.js",
+        "js/screens/stageSelect.js",
         "scripts/auto-audit.mjs",
         "tests/adventure-world4-w30-w32.test.js",
         "tests/ch1-rumor-threads.test.js",

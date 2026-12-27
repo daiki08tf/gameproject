@@ -83,6 +83,7 @@
         "js/data/chapters",
         "js/data/storyChapters",
         "js/data/stages.js",
+        "js/data/trailSanctums.js",
         "js/data/world2Stages.js",
         "js/data/observedBranchStages.js",
         "js/data/resultNextStage.js",

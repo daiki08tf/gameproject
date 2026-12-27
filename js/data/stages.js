@@ -3,6 +3,7 @@
    第1章は既存のまま。第2〜15章は標準5ステージ構成、
    第16章以降は8ステージ＋隠し道（中Bossあり）で展開する。
    ============================================================ */
+import { trailSanctum } from './trailSanctums.js';
 import { CHAPTER_SPECS, chapterMult, CHAPTER_REGION_TAGS } from './chapters.js';
 import { CHAPTER_EXPANSION_16_20, CHAPTER_EXPANSION_REGION_TAGS } from './chapters16to20.js';
 import { CHAPTER_EXPANSION_21_25, CHAPTER_EXPANSION_REGION_TAGS_21_25 } from './chapters21to25.js';
@@ -121,30 +122,42 @@ export function trailView(chapter, stage, data) {
   const known = chapter.stages.filter(s => /^\d+-\d+$/.test(s.id) && data.stageProgress?.[s.id]?.cleared).length;
   const clues = Math.min(3, Math.max(known, Number(saved.clues) || 0));
   const [name, lore, scout, keeper] = TRAILS[(chapter.num - 1) % TRAILS.length];
-  const marks = (saved.marks | 0) & 3;
+  const marks = (saved.marks | 0) & 7;
+  const finalStage = finalStageOf(chapter);
+  const sanctum = trailSanctum(chapter.num);
+  const bossCleared = !!data.stageProgress?.[finalStage?.id]?.cleared;
+  const sanctumUnlocked = (marks & 3) === 3 && bossCleared && !!sanctum;
   const paths = [
     { id:'brook', label:'浅瀬', foe:scout, hp:1.5, atk:1, stones:1, bit:1 },
     { id:'ridge', label:'険路', foe:keeper, hp:2, atk:1.2, stones:2, bit:2 },
   ];
+  if (sanctumUnlocked && stage.id === finalStage.id) paths.push(sanctum);
   const seen = (saved.seen | 0) & 63;
   const entries = SIGNS.map(([title, text], i) => seen & (1 << i) ? title + '　' + text : null);
   return { name, lore, clues, marks, paths, last:saved.last, seen, entries,
+    sanctum, sanctumUnlocked, bossCleared, finalStageId:finalStage.id,
     open:clues === 3 && !!data.stageProgress?.[stage.id]?.cleared };
 }
 
 export function trailOutcome(view, path, rng = Math.random) {
-  // Skip the previous event without rerolling, even under a fixed test RNG.
-  const hasLast = Number.isInteger(view.last) && !!SIGNS[view.last];
-  let last = Math.floor(rng() * (SIGNS.length - Number(hasLast)));
-  if (hasLast && last >= view.last) last++;
+  // A deliberate detour discovers a missing observation first. Ordinary runs
+  // still draw randomly, excluding the previous event as in v6.1.
+  const missing = SIGNS.map((_, i) => i).filter(i => !(view.seen & (1 << i)));
+  const candidates = path && missing.length ? missing : SIGNS.map((_, i) => i).filter(i => i !== view.last);
+  const last = candidates[Math.min(candidates.length - 1, Math.max(0, Math.floor(rng() * candidates.length)))];
   const [title, text, progress, goldRate = 0] = SIGNS[last];
   const clues = Math.min(3, view.clues + progress);
   const marks = view.marks | (path?.bit || 0);
-  const completed = marks === 3 && view.marks !== 3;
-  const stones = (path?.stones || 0) + (completed ? 3 : 0);
-  const discovery = view.clues < 3 && clues === 3 ? '　隠し道を発見！ 再戦で探索可能' : '';
-  const hunt = path ? '　' + path.foe + '討伐・魔石 +' + stones + (completed ? '（両道制覇 +3込み）' : '') : '';
+  const completed = (marks & 3) === 3 && (view.marks & 3) !== 3;
+  const firstSanctum = path?.id === 'sanctum' && !(view.marks & 4);
+  const pathStones = (path?.stones || 0) + (completed ? 3 : 0) + (firstSanctum ? path.firstBonus : 0);
   const seen = view.seen | (1 << last);
-  return { record:{ clues, marks, last, seen }, stones, goldRate,
-    message:title + '　' + text + '　' + view.name + ' ' + clues + '/3' + discovery + hunt };
+  const journalBonus = seen === 63 && view.seen !== 63 ? 3 : 0;
+  const discovery = view.clues < 3 && clues === 3 ? '　隠し道を発見！ 再戦で探索可能' : '';
+  const hunt = path ? '　' + path.foe + '討伐・魔石 +' + pathStones +
+    (completed ? '（両道制覇 +3込み）' : '') + (firstSanctum ? '（秘境初制覇 +6込み）' : '') : '';
+  const journal = journalBonus ? '　探索記録完成・魔石 +' + journalBonus : '';
+  return { record:{ clues, marks, last, seen }, stones:pathStones + journalBonus, goldRate,
+    materials:firstSanctum ? { [path.material]:path.materialCount } : null,
+    message:title + '　' + text + '　' + view.name + ' ' + clues + '/3' + discovery + hunt + journal };
 }

@@ -1,4 +1,4 @@
-import { CHAPTERS, trailView } from '../data/stages.js';
+import { CHAPTERS, trailView, finalStageOf } from '../data/stages.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
 import { buildRiftStage } from '../data/riftStages.js';
@@ -17,6 +17,7 @@ import { observedBranchById } from '../data/observedBranches.js';
 import { huntUniquesForChapter } from '../data/huntUniques.js';
 import { ROAMERS, roamersForChapter } from '../data/roamers.js';
 import { HUNT_LAYER } from '../data/balance.js';
+import { SETTLEMENT_MATERIALS } from '../data/settlement.js';
 import { FIELD_ABILITIES, requiredFieldAbilityIds } from '../data/fieldAbilities.js';
 
 export function isStageDiscovered(chapter, stage, stageIndex) {
@@ -203,6 +204,21 @@ export function renderStageSelect(chapterIndex, onPick) {
     list.appendChild(card);
   });
   renderObservedBranchStageCards(chapter, list, onPick);
+  const trail = trailView(chapter, finalStageOf(chapter), state.data);
+  if (trail) {
+    const summary = document.createElement('div');
+    summary.id = 'chapterTrailSummary';
+    const title = document.createElement('strong');
+    title.textContent = '探索手帳　' + trail.entries.filter(Boolean).length + '/6　隠し道 ' +
+      (Number(!!(trail.marks & 1)) + Number(!!(trail.marks & 2))) + '/2';
+    const hint = document.createElement('p');
+    hint.textContent = trail.sanctumUnlocked
+      ? '秘境：' + trail.sanctum.label + (trail.marks & 4 ? '（制覇済み）' : '（未踏）') +
+        '。章ボスの再戦画面から挑戦できます。'
+      : '秘境：？？？　両方の隠し道と章ボスを制覇すると開放。';
+    summary.append(title, hint);
+    list.appendChild(summary);
+  }
 }
 
 let currentBlessingChoices = [];
@@ -222,20 +238,30 @@ function renderTrailChoice(stage) {
     : '踏破済みのステージで隠し道を選べます。';
   panel.append(title, hint);
   if (trail.open && stage.hunt) {
-    stage.trailChoice = '';
+    const previousChoice = stage.trailChoice;
     const select = document.createElement('select');
     select.setAttribute('aria-label', '隠し道を選ぶ');
     select.add(new Option('通常の巡回', ''));
     for (const path of trail.paths) {
       const mark = trail.marks & path.bit ? '踏破済' : '未踏';
-      select.add(new Option(path.label + '・' + path.foe + '　魔石 +' + path.stones + '　' + mark, path.id));
+      select.add(new Option((path.id === 'sanctum' ? '秘境：' : '') + path.label + '・' + path.foe +
+        '　魔石 +' + (path.stones + (mark === '未踏' ? path.firstBonus || 0 : 0)) + '　' + mark, path.id));
     }
+    if (trail.paths.some(path => path.id === previousChoice)) select.value = previousChoice;
     const paint = () => {
       stage.trailChoice = select.value;
       const path = trail.paths.find(p => p.id === select.value);
-      hint.textContent = path
-        ? path.foe + 'が先に出現。HP ×' + path.hp + '／攻撃 ×' + path.atk + '。ステージ勝利で魔石を獲得。再挑戦でも同じ道を通ります。'
-        : trail.lore + (trail.marks === 3 ? '　両道制覇済み' : '　両道の初制覇で魔石 +3。');
+      if (path?.id === 'sanctum') {
+        const first = !(trail.marks & 4);
+        hint.textContent = path.lore + '　守護者：' + path.foe + '（' + path.style + '）' +
+          '。HP ×' + path.hp + '／攻撃 ×' + path.atk + '／防御 ×' + path.def + '／速度 ×' + path.spd +
+          '。守護者と章ボスを倒すと魔石 +3' + (first ? '・初制覇で魔石 +6 と ' +
+          SETTLEMENT_MATERIALS[path.material].name + ' ' + path.materialCount + '（施設補正前）' : '') + '。';
+      } else {
+        hint.textContent = path
+          ? path.foe + 'が先に出現。HP ×' + path.hp + '／攻撃 ×' + path.atk + '。ステージ勝利で魔石を獲得。再挑戦でも同じ道を通ります。'
+          : trail.lore + ((trail.marks & 3) === 3 ? '　両道制覇済み' : '　両道の初制覇で魔石 +3。');
+      }
     };
     select.addEventListener('change', paint);
     paint();
@@ -244,14 +270,25 @@ function renderTrailChoice(stage) {
   const journal = document.createElement('details');
   const heading = document.createElement('summary');
   const found = trail.entries.filter(Boolean).length;
-  const completed = Object.values(state.data.trailJournal || {}).filter(entry => entry?.marks === 3).length;
-  heading.textContent = 'この章の探索記録 ' + found + '/6　両道制覇 ' + completed + '章';
+  const records = CHAPTERS.filter(ch => /^ch\d+$/.test(ch.id)).map(ch => state.data.trailJournal?.[ch.id]);
+  const completed = records.filter(entry => (entry?.marks & 3) === 3).length;
+  const sanctums = records.filter(entry => entry?.marks & 4).length;
+  heading.textContent = 'この章の探索記録 ' + found + '/6　両道制覇 ' + completed + '章　秘境制覇 ' + sanctums + '/48';
   journal.appendChild(heading);
   trail.entries.forEach((entry, i) => {
     const line = document.createElement('p');
     line.textContent = (i + 1) + '. ' + (entry || '未発見');
     journal.appendChild(line);
   });
+  const progress = document.createElement('p');
+  progress.textContent = trail.sanctumUnlocked
+    ? '秘境：' + trail.sanctum.label + (trail.marks & 4 ? '（制覇済み）' : '（未踏）') +
+      (stage.id !== trail.finalStageId ? '　章ボスの再戦で挑戦できます。' : '')
+    : '秘境：？？？　両道制覇と章ボス撃破で開放。';
+  const journalReward = document.createElement('p');
+  journalReward.textContent = found === 6 ? '探索記録完成済み。' :
+    '隠し道または秘境を選ぶと未発見の記録を優先。6件そろえると魔石 +3（初回のみ）。';
+  journal.append(progress, journalReward);
   panel.appendChild(journal);
   document.getElementById('confirmStageRewards').after(panel);
 }

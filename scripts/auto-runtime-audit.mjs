@@ -27,11 +27,12 @@ const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
 if(process.argv.includes('--trails')){
-  const {trailView, trailOutcome}=await import('../js/data/stages.js');
+  const {trailView, trailOutcome, finalStageOf}=await import('../js/data/stages.js');
   const {ENEMY_TYPES}=await import('../js/data/enemies.js');
   const chapters=CHAPTERS.filter(ch=>/^ch\d+$/.test(ch.id));
   const names=new Set();
   const areas=new Set();
+  const sanctumNames=new Set(), sanctumAreas=new Set(), kinds=new Set();
   let n=92;
   Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
   function finish(e){
@@ -91,6 +92,50 @@ if(process.argv.includes('--trails')){
       assert.equal(view().marks,marks);
     }
     assert.equal(run('').totalToDefeat,size);
+    const final=finalStageOf(chapter);
+    const bossView=()=>trailView(chapter,final,state.data);
+    const bossRun=(id,hunt=true)=>new BattleEngine(final.id,null,{hunt,trailChoice:id});
+    const bossSize=bossRun('').totalToDefeat;
+    // Both v6.1 marks alone do not unlock the final encounter.
+    assert.equal(bossView().sanctumUnlocked,false);
+    assert.equal(bossRun('sanctum').totalToDefeat,bossSize);
+    state.recordStageResult(final.id,true);
+    assert.equal(bossView().sanctumUnlocked,true);
+    // Old saves containing exactly the v6.1 two-route mask are accepted.
+    assert.equal(bossView().marks,3);
+    assert.ok(!view().paths.some(p=>p.id==='sanctum'));
+    assert.equal(run('sanctum').totalToDefeat,size);
+    assert.equal(bossRun('sanctum',false).totalToDefeat,bossSize);
+    const site=bossView().paths.find(p=>p.id==='sanctum');
+    assert.ok(site); sanctumNames.add(site.foe); sanctumAreas.add(site.label); kinds.add(site.style);
+    for(const args of [[false,false],[false,true]]){
+      const failed=bossRun('sanctum');
+      failed.beginNextEncounter();
+      failed._finishBattle(...args);
+      assert.equal(bossView().marks,3);
+      assert.ok(!failed.finalResult.trailMessage);
+    }
+    for(const first of [true,false]){
+      const e=bossRun('sanctum');
+      assert.equal(e.totalToDefeat,bossSize+1);
+      e.beginNextEncounter();
+      assert.ok(e.aliveEnemies[0].name.includes(site.foe));
+      assert.equal(e.aliveEnemies[0].rank,'rare');
+      const before=state.data.manastone;
+      const beforeMaterials=state.data.settlementMaterials[site.material];
+      const beforeSeen=bossView().seen;
+      finish(e);
+      assert.ok(state.data.manastone>=before+(first?9:3));
+      assert.equal(bossView().marks,7);
+      assert.equal(Boolean(e.finalResult.trailMessage.includes('秘境の回収物：')),first);
+      if(first)assert.ok(state.data.settlementMaterials[site.material]>=beforeMaterials+site.materialCount);
+      if(beforeSeen!==63)assert.notEqual(bossView().seen,beforeSeen);
+      assert.ok(e.finalResult.trailMessage.includes(first?'秘境初制覇 +6':'魔石 +3'));
+      state.data=state._load();
+      assert.equal(bossView().marks,7);
+    }
+    assert.equal(bossView().seen,63);
+    assert.equal(run('').totalToDefeat,size);
     delete state.data.trailJournal;
     for(const s of chapter.stages.slice(0,3))state.recordStageResult(s.id,true);
     assert.equal(view().open,true);
@@ -99,7 +144,50 @@ if(process.argv.includes('--trails')){
   }
   assert.equal(names.size,12);
   assert.equal(areas.size,6);
-  console.log('Trail checks passed:',chapters.length,'chapters, 6 areas, 12 rare variants');
+  assert.equal(sanctumNames.size,48);
+  assert.equal(sanctumAreas.size,48);
+  assert.equal(kinds.size,3);
+  // Completing the last missing observation grants the journal bonus once.
+  const old={clues:3,marks:3,last:0,seen:31,name:'test'};
+  const path={id:'ridge',bit:2,foe:'test',stones:2};
+  const completion=trailOutcome(old,path,()=>0);
+  assert.equal(completion.record.seen,63);
+  assert.equal(completion.stones,5);
+  assert.equal(trailOutcome({...old,...completion.record},path,()=>0).stones,2);
+  // Exercise the real confirmation renderer and its change handler against the
+  // isolated DOM harness. This is a functional UI test, not a viewport test.
+  const {renderStageConfirm,renderStageSelect}=await import('../js/screens/stageSelect.js');
+  const built=[];
+  document.createElement=tag=>{
+    const el={...fakeEl(),tag,children:[],options:[],value:'',listeners:{},
+      append(...nodes){this.children.push(...nodes)},appendChild(node){this.children.push(node)},
+      add(option){this.options.push(option)},addEventListener(type,fn){this.listeners[type]=fn},
+    };
+    built.push(el);
+    return el;
+  };
+  globalThis.Option=class {constructor(text,value){this.text=text;this.value=value}};
+  state.data=JSON.parse(initial);
+  const first=chapters[0], boss=finalStageOf(first);
+  for(const stage of first.stages.filter(s=>!s.branch))state.recordStageResult(stage.id,true);
+  const pick={...boss,hunt:true};
+  state.data.trailJournal={ch1:{clues:3,marks:1,seen:31,last:4}};
+  renderStageConfirm(pick);
+  assert.deepEqual(built.findLast(el=>el.tag==='select').options.map(o=>o.value),['','brook','ridge']);
+  state.data.trailJournal.ch1.marks=3;
+  built.length=0;
+  renderStageConfirm(pick);
+  const select=built.findLast(el=>el.tag==='select');
+  assert.deepEqual(select.options.map(o=>o.value),['','brook','ridge','sanctum']);
+  select.value='sanctum';select.listeners.change();
+  assert.equal(pick.trailChoice,'sanctum');
+  assert.ok(built.some(el=>el.textContent.includes('暁角の番獣')&&el.textContent.includes('初制覇')));
+  assert.ok(new BattleEngine(pick.id,null,{hunt:true,trailChoice:pick.trailChoice}).trailPath);
+  built.length=0;
+  renderStageSelect(0,()=>{});
+  assert.ok(built.some(el=>el.id==='chapterTrailSummary'));
+  assert.ok(built.some(el=>el.textContent.includes('朝露の石輪')));
+  console.log('Trail checks passed:',chapters.length,'chapters, 6 areas, 12 rare variants, 48 sanctums, 3 profiles, UI selection');
   process.exit();
 }
 if(process.argv.includes('--projects')){
