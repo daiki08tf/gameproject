@@ -393,7 +393,11 @@ export class BattleEngine {
   // じゅもん・initiative判定・回避判定など、プレイヤーのステータスを読む
   // 箇所は全てここを経由する（元指示：CAPS_LAYERの上限を必ず厳守する）。
   // ---------------------------------------------------------
-  _effectiveAtk() { const b = this.player.buffs.atk; return this.player.atk * (b.turnsLeft > 0 ? b.mult : 1); }
+  _effectiveAtk() {
+    const b=this.player.buffs.atk;
+    const fury=this.job?.id==='battlemaster' && this.player.hp<=this.player.maxHp/2;
+    return this.player.atk * (b.turnsLeft>0 ? b.mult : 1) * (fury ? 1.2 : 1);
+  }
   _effectiveMag() { const b = this.player.buffs.mag; return this.player.mag * (b.turnsLeft > 0 ? b.mult : 1); }
   _effectiveDef() { const b = this.player.buffs.def; return this.player.def * (b.turnsLeft > 0 ? b.mult : 1); }
   // Build Affix「死線」：HPが閾値以下の間だけSPDも底上げする
@@ -950,12 +954,17 @@ export class BattleEngine {
     return t ? [t] : [];
   }
 
+  _hybridTechniquePower() {
+    const atk=this._effectiveAtk(), mag=this._effectiveMag();
+    return this.job.id==='spellblade' ? Math.max(atk,mag)*0.8+Math.min(atk,mag)*0.2 : (atk+mag)/2;
+  }
+
   _resolveTechniqueDamage(tech, targetId, result, kind) {
     // 星詠みの魔女「流星」：ランダムな相手へ独立してhit数ぶん撃つ特殊分岐
     if (tech.target === 'randomEnemies') { this._resolveTechniqueDamageRandom(tech, result); return; }
     // hybrid：パラディン/魔法剣士/森の吟遊詩人等、ATKとMAGを両方参照する
     // ハイブリッド攻撃（新フィールド。既存のmagic:trueとは独立に扱う）
-    const statValue = tech.hybrid ? (this._effectiveAtk() + this._effectiveMag()) / 2
+    const statValue = tech.hybrid ? this._hybridTechniquePower()
       : (tech.magic ? this._effectiveMag() : this._effectiveAtk());
     const hits = tech.hits || 1;
     const pressureMult = this._c1VanguardSpend(tech);

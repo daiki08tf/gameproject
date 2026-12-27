@@ -29,7 +29,7 @@ state.save=()=>{};
 // Synthetic comparisons on the same warrior save. Does not unlock jobs in real saves.
 const fs=await import('node:fs');
 if(process.env.COMPARE){
- const {allJobs}=await import('../js/data/jobs.js');
+ const {allJobs}=await import('../js/data/jobsPhase8.js');
  for(const stage of (process.env.STAGES||'5-5,25-8,48-8').split(',')){
   const snapshot=fs.readFileSync(process.env.COMPARE+'/'+stage,'utf8');
   const ids=process.env.JOBS?.split(',');
@@ -125,10 +125,21 @@ function fight(s){
  return r.cleared;
 }
 if(chapters.length!==48)throw Error("chapter count");
+// Optional normal-play route, e.g. PROMOTE=paladin CHAPTER_LIMIT=6.
+const {CAREERS}=await import('../js/data/jobsPhase8.js');
+const target=process.env.PROMOTE;
+const path=CAREERS.find(row=>row.slice(1).includes(target));
+if(target&&(!path||!state.changeJob(path[0]).ok))throw Error('Invalid promotion');
+const limit=Number(process.env.CHAPTER_LIMIT||48);
+if(!Number.isInteger(limit)||limit<1||limit>48)throw Error('Invalid chapter limit');
 const done=[];
-for(const c of chapters){
+for(const c of chapters.slice(0,limit)){
  let farm=0,loss=0;
  for(const s of c.stages.filter(s=>!s.branch)){
+   if(target&&state.currentJobId!==target&&state.canSwitchTo(target)){
+     if(!state.changeJob(target).ok)throw Error('Promotion failed');
+     console.log('PROMOTED',target,s.id);
+   }
    let attempt=0;
    while(!fight(s)){
      loss++;
@@ -138,7 +149,7 @@ for(const c of chapters){
    }
    done.push(s)
  }
- console.log(JSON.stringify({chapter:c.id,done:done.length,lv:state.currentLevel,character:state.characterLevel,loss,farm,income,spent,stock:stock(),error,levels:levels()}));
+ console.log(JSON.stringify({chapter:c.id,job:state.currentJobId,done:done.length,lv:state.currentLevel,character:state.characterLevel,loss,farm,income,spent,stock:stock(),error,levels:levels()}));
 }
-if(done.length!==339 || error.some(Boolean) || stock().some((v,i)=>v!==income[i]-spent[i]))throw Error("campaign ledger");
+if((limit===48&&done.length!==339) || error.some(Boolean) || stock().some((v,i)=>v!==income[i]-spent[i]))throw Error("campaign ledger");
 process.exit();

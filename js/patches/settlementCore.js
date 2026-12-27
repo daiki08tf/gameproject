@@ -16,7 +16,33 @@ state.settlementResidents=function(){const meta=ensure();return SETTLEMENT_RESID
 state.settlementResidentSummary=function(){const residents=this.settlementResidents(),joined=residents.filter(r=>r.joined);return{joined:joined.length,total:residents.length,byBuilding:Object.fromEntries(SETTLEMENT_BUILDINGS.map(b=>[b.id,joined.filter(r=>r.buildingId===b.id).length]))};};
 state.consumeSettlementResidentEvent=function(){const meta=ensure(),id=meta.pendingResidentEvents.shift();if(!id)return null;const resident=SETTLEMENT_RESIDENTS.find(r=>r.id===id)||null;if(resident&&!meta.seenResidentEvents.includes(id))meta.seenResidentEvents.push(id);this.save();return resident;};
 state.refreshSettlementResidents=function(){const meta=ensure(),before=meta.residents.length;const changed=refreshResidents(meta,false);if(changed)this.save();return{joined:meta.residents.length-before,pending:[...meta.pendingResidentEvents]};};
-state.settlementEffect=function(key){ensure();let value=key.endsWith('Mult')?1:0;for(const b of SETTLEMENT_BUILDINGS){const lv=settlementEffectiveLevels(this.settlementLevel(b.id)),e=b.effect||{};if(key==='materialMult'&&e.materialMultPerLv)value+=e.materialMultPerLv*lv;else if(key==='goldMult'&&e.goldMultPerLv)value+=e.goldMultPerLv*lv;else if(key==='dropMult'&&e.dropMultPerLv)value+=e.dropMultPerLv*lv;else if(key==='hpMult'&&e.hpMultPerLv)value+=e.hpMultPerLv*lv;else if(key==='mpMult'&&e.mpMultPerLv)value+=e.mpMultPerLv*lv;else if(key==='companionExpMult'&&e.companionExpMultPerLv)value+=e.companionExpMultPerLv*lv;else if(key==='recruitChanceBonus'&&e.recruitChancePerLv)value+=e.recruitChancePerLv*lv;}return value;};
+const trades=[
+  ['merchant','商人','market','goldMult','獲得Gold'],
+  ['farmer','農民','ranch','companionExpMult','仲間EXP'],
+  ['craftsman','職人','hall','materialMult','素材獲得量'],
+  ['alchemist','錬金術師','inn','mpMult','最大MP'],
+];
+state.lifeSkills=function(){
+  const meta=ensure();
+  return trades.map(([id,name,building,key,label])=>{
+    const lv=this.settlementLevel(building);
+    const rank=[1,5,10,15,20].filter(n=>lv>=n).length;
+    return {id,name,building,key,label,rank,bonus:rank*2,active:rank>0&&meta.trade===id};
+  });
+};
+state.chooseLifeSkill=function(id){
+  if(id!==null&&!this.lifeSkills().some(t=>t.id===id&&t.rank>0))return false;
+  ensure().trade=id;
+  this.save();
+  return true;
+};
+state.settlementEffect=function(key){ensure();let value=key.endsWith('Mult')?1:0;for(const b of SETTLEMENT_BUILDINGS){const lv=settlementEffectiveLevels(this.settlementLevel(b.id)),e=b.effect||{};if(key==='materialMult'&&e.materialMultPerLv)value+=e.materialMultPerLv*lv;else if(key==='goldMult'&&e.goldMultPerLv)value+=e.goldMultPerLv*lv;else if(key==='dropMult'&&e.dropMultPerLv)value+=e.dropMultPerLv*lv;else if(key==='hpMult'&&e.hpMultPerLv)value+=e.hpMultPerLv*lv;else if(key==='mpMult'&&e.mpMultPerLv)value+=e.mpMultPerLv*lv;else if(key==='companionExpMult'&&e.companionExpMultPerLv)value+=e.companionExpMultPerLv*lv;else if(key==='recruitChanceBonus'&&e.recruitChancePerLv)value+=e.recruitChancePerLv*lv;}
+  if(this.data.settlementBuildings[META_KEY]?.trade){
+    const skill=this.lifeSkills().find(t=>t.active&&t.key===key);
+    if(skill)value+=skill.bonus/100;
+  }
+  return value;
+};
 state.canUpgradeSettlement=function(id){ensure();const b=settlementBuilding(id);if(!b)return{ok:false,reason:'unknown'};const lv=this.settlementLevel(id);if(lv>=b.maxLevel)return{ok:false,reason:'max'};const next=lv+1,hall=this.settlementLevel('hall');if(id!=='hall'&&next>hall)return{ok:false,reason:'hall'};const cost=settlementCost(id,next);for(const [k,v] of Object.entries(cost))if((this.data.settlementMaterials[k]||0)<v)return{ok:false,reason:'materials',cost};return{ok:true,cost,next};};
 state.upgradeSettlement=function(id){const check=this.canUpgradeSettlement(id);if(!check.ok)return check;for(const [k,v] of Object.entries(check.cost))this.data.settlementMaterials[k]-=v;this.data.settlementBuildings[id]=check.next;let evolution=null;if(id==='hall'){evolution=settlementEraAtMilestone(check.next);if(evolution){const meta=ensure();if(!meta.achievedEras.includes(evolution.id))meta.achievedEras.push(evolution.id);if(!meta.seenEras.includes(evolution.id))meta.pendingEvolution=evolution.id;}}this.refreshSettlementResidents();this.save();return{ok:true,level:check.next,evolution};};
 state.addSettlementMaterials=function(bundle){ensure();const mult=this.settlementEffect('materialMult');const gained={};for(const k of ['wood','ore','hide','veilstone']){const n=Math.max(0,Math.round((Number(bundle?.[k])||0)*mult));if(n){this.data.settlementMaterials[k]+=n;gained[k]=n;}}if(Object.keys(gained).length)this.save();return gained;};

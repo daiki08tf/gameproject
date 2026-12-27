@@ -11,4 +11,16 @@ const id='phase8-job-ui-styles';if(typeof document!=='undefined'&&!document.getE
 .constellation-skill-node.bought{border-color:rgba(242,201,76,.5);background:rgba(242,201,76,.07)}.constellation-skill-node.bought .skill-node-kind{color:#f2c94c;opacity:.8}.constellation-skill-node.available{border-color:rgba(114,183,255,.55);background:rgba(70,140,220,.1);cursor:pointer;box-shadow:0 0 10px rgba(72,150,220,.18)}.constellation-skill-node.available em{color:#8ec6ff}.constellation-skill-node.locked{opacity:.5}
 .constellation-skill-node.major strong{font-size:13px}.constellation-skill-node.keystone,.constellation-skill-node.master{border-width:2px}.constellation-skill-node.keystone .skill-node-kind,.constellation-skill-node.master .skill-node-kind{color:#f2c94c}
 .wayfarer-root{max-width:320px;margin:0 auto 10px}.wayfarer-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.wayfarer-branch{display:grid;gap:7px;align-content:start;padding:9px;border:1px solid rgba(255,255,255,.07);border-radius:12px}.wayfarer-branch>header strong{display:block;font-size:12px}.wayfarer-branch>header small{font-size:9px;opacity:.6}
+
+#jobTiers .career-group{border:1px solid var(--dc-iron-500,#534937);padding:10px;border-radius:12px;margin-top:6px}
+#jobTiers .career-heading,#jobTiers .career-group summary{font-size:12px;color:var(--dc-brass-300,#efd594);margin-bottom:8px}
+#jobTiers .career-branches{margin:5px 0 0 10px;padding-left:7px;border-left:2px solid var(--dc-iron-500,#534937);display:grid;gap:5px}
+#jobTiers .career-info{display:grid;gap:4px;text-align:left;min-width:0;min-height:44px;border:0;background:transparent;color:inherit;padding:2px;font:inherit}
+#jobTiers .career-info small{font-size:11px;opacity:.8}
+#jobTiers .career-info strong{font-size:14px;overflow-wrap:anywhere}
+#jobTiers .career-group .job-card-btn{min-height:44px;align-self:center;min-width:66px}
+#jobTiers .career-group .current{border-color:var(--dc-brass-300,#efd594)}
+#jobTiers .career-routes section{border-top:1px solid var(--dc-iron-500,#534937);padding:8px 0;font-size:12px;line-height:1.6}
+#jobTiers .career-on,#jobTiers [data-route][aria-pressed=true]{color:var(--dc-brass-300,#efd594);opacity:1}
+#jobTiers .career-routes button{min-height:44px}
 `;document.head.appendChild(s);}

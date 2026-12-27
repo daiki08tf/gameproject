@@ -177,7 +177,7 @@ test('every C1 identity has exactly one restored legacy host job', () => {
 test('restored roster excludes the flat C1 ids and the 75 auto-generated Fusion pairs', () => {
   const ids = new Set(jobsPhase8AllJobs().map((job) => job.id));
   for (const identity of C1_JOB_IDENTITIES) assert.ok(!ids.has(identity.id), identity.id);
-  assert.equal(jobsPhase8AllJobs().length, 56);
+  assert.equal(jobsPhase8AllJobs().length, 19);
 });
 
 test('migrateC1JobSaveBack folds a save made during the C1 window back onto its legacy host', () => {

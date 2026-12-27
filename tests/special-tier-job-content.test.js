@@ -70,7 +70,7 @@ test('getStats() stays crash-free for every special-tier job and Hero', () => {
 });
 
 test('the Phase 8 unified registry (used by battle/job-switch) sees the same hand-authored content', () => {
-  assert.equal(allJobsPhase8().length, 56);
+  assert.equal(allJobsPhase8().length, 19);
   for (const id of SPECIAL_IDS) {
     const job = getJobPhase8(id);
     assert.equal([...job.skills, ...job.spells].length, 4, id);

@@ -47,7 +47,8 @@ state.changeToSecretJob = function(id){
   this.discoverSecretJobs();
   const secret=getSecretJob(id);
   if(!secret || !this.isSecretJobDiscovered(id))return {ok:false,reason:'secret_locked'};
-  const res=baseChangeJob(secret.carrierJobId);
+  const carrier=secret.careerId && !this.canSwitchTo(secret.carrierJobId) ? secret.careerId : secret.carrierJobId;
+  const res=baseChangeJob(carrier);
   if(!res.ok)return res;
   this.data.activeSecretJobId=id;
   this.jobProgress(id);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SECRET_JOBS, getSecretJob } from '../js/data/secretJobs.js';
 
-const PHASE1_NAMES=['魔剣士','暗黒騎士','死霊術師','魔物使い','処刑人'];
+const PHASE1_NAMES=['魔剣士','暗黒騎士','死霊術師','魔獣王','処刑人'];
 const phase1Jobs=SECRET_JOBS.filter(j=>PHASE1_NAMES.includes(j.name));
 
 test('phase1 defines five hidden jobs with unique ids and discovery conditions',()=>{

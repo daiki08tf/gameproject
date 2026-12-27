@@ -1,8 +1,8 @@
 import { state } from '../state.js';
-import { allJobs, getJob, unlockRequirementText, TIERS } from '../data/jobs.js';
+import { allJobs, getJob, unlockRequirementText, TIERS } from '../data/jobsPhase8.js';
 import { Audio_ } from '../audio.js';
 
-const TIER_ORDER=['basic','advanced','special','hero','secret'];
+const TIER_ORDER=['basic','advanced','hero','secret'];
 const TIER_LABEL={basic:'基本職',advanced:'上級職',special:'特級職',hero:'勇者',secret:'秘密職'};
 const STAT_LABEL={hp:'HP',mp:'MP',atk:'ATK',def:'DEF',mag:'MAG',mdef:'MDEF',spd:'SPD'};
 let activeTier='basic';
@@ -37,7 +37,7 @@ function masteryBonusText(job){
 }
 function collectionSummary(){
   const jobs=allJobs().filter(j=>!j.secret); const found=jobs.filter(discovered).length;
-  const tier=Object.fromEntries(['basic','advanced','special','hero'].map(t=>{const a=jobs.filter(j=>j.tier===t);return[t,[a.filter(discovered).length,a.length]];}));
+  const tier=Object.fromEntries(['basic','advanced','hero'].map(t=>{const a=jobs.filter(j=>j.tier===t);return[t,[a.filter(discovered).length,a.length]];}));
   const secrets=allJobs().filter(j=>j.secret); const secretFound=secrets.filter(discovered).length;
   return `<div class="status-section"><h3>職業図鑑 ${found} / ${jobs.length}</h3>${pctBar(found,jobs.length)}<div class="character-metric-grid" style="margin-top:10px">${Object.entries(tier).map(([t,[f,n]])=>`<div class="character-metric"><span>${TIER_LABEL[t]}</span><strong>${f}/${n}</strong></div>`).join('')}<div class="character-metric"><span>秘密職</span><strong>${secretFound}/???</strong></div></div></div>`;
 }

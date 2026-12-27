@@ -1,18 +1,81 @@
 import '../patches/phase8JobUiStyles.js';
-import { jobsByTier, isUnlocked, unlockRequirementText, TIERS } from '../data/jobsPhase8.js';
+import { CAREERS, allJobs, getJob, isCareer, masteredPaths, unlockRequirementText, TIERS } from '../data/jobsPhase8.js';
 import { WEAPON_TYPES } from '../data/equipment.js';
 import { state } from '../state.js';
 import { Audio_ } from '../audio.js';
 import { renderWayfarerTree } from './wayfarerTree.js';
-const TIER_LABELS={all:'すべて',basic:'基本',advanced:'融合',special:'特級',hero:'勇者'};let jobView='list',tierFilter='all',statusFilter='all',query='';
-const VIEW_TABS=[['list','職業一覧'],['wayfarer','旅人星盤']];
-function tabs(){return `<div class="job-view-tabs">${VIEW_TABS.map(([id,label])=>`<button class="job-view-tab ${jobView===id?'active':''}" data-job-view="${id}">${label}</button>`).join('')}</div>`;}
-function toolbar(all,mastered){const unlocked=all.filter(j=>isUnlocked(j.id,mastered)).length;return `<div class="phase8-job-toolbar"><div class="phase8-job-stats"><strong>${all.length} JOBS</strong><span>解放 ${unlocked}</span><span>MASTER ${all.filter(j=>state.isMastered(j.id)).length}</span></div><input class="phase8-job-search" type="search" value="${query}" placeholder="職業名・親職で検索"><div class="phase8-filter-row">${Object.entries(TIER_LABELS).map(([id,label])=>`<button class="phase8-filter ${tierFilter===id?'active':''}" data-tier="${id}">${label}</button>`).join('')}</div><div class="phase8-filter-row">${[['all','全状態'],['unlocked','解放済'],['mastered','MASTER'],['locked','未解放']].map(([id,l])=>`<button class="phase8-filter ${statusFilter===id?'active':''}" data-status="${id}">${l}</button>`).join('')}</div></div>`;}
-function matches(job,mastered){if(tierFilter!=='all'&&job.tier!==tierFilter)return false;const unlocked=isUnlocked(job.id,mastered),m=state.isMastered(job.id);if(statusFilter==='unlocked'&&!unlocked||statusFilter==='mastered'&&!m||statusFilter==='locked'&&unlocked)return false;if(query.trim()){const q=query.trim().toLowerCase(),parents=(job.requires||[]).map(id=>jobsByTier('basic').find(j=>j.id===id)?.name||id).join(' ');if(!`${job.name} ${job.desc||''} ${parents}`.toLowerCase().includes(q))return false;}return true;}
-function compactCard(job,mastered){const unlocked=isUnlocked(job.id,mastered),current=!state.data.activeSecretJobId&&job.id===state.currentJobId,masteredJob=state.isMastered(job.id),prog=state.jobProgress(job.id),tierInfo=TIERS[job.tier],blocked=!current&&unlocked&&!state.canChangeAwayFromCurrent(),parents=(job.requires||[]).map(id=>jobsByTier('basic').find(j=>j.id===id)?.name||id),action=current?'使用中':!unlocked?'LOCK':blocked?'転職不可':'転職';return `<article class="phase8-job-row ${current?'current':''} ${unlocked?'':'locked'}"><div class="phase8-job-main"><div class="phase8-job-title"><span>${job.name}</span>${masteredJob?'<b>★MASTER</b>':''}</div><div class="phase8-job-meta"><span>${TIER_LABELS[job.tier]}</span><span>${unlocked?`Lv.${prog.level}`:'???'}</span>${parents.length?`<span>${parents.join(' × ')}</span>`:''}</div></div><div class="phase8-job-actions"><button class="inline-btn" data-job-detail="${job.id}">詳細</button><button class="job-card-btn" data-job-switch="${job.id}" ${current||!unlocked||blocked?'disabled':''}>${action}</button></div><div class="phase8-job-detail hidden" data-detail-for="${job.id}"><p>${unlocked?(job.desc||'固有説明なし'):`解放条件：${unlockRequirementText(job.id)}`}</p>${job.weapon&&WEAPON_TYPES[job.weapon]?`<p>得意武器：${WEAPON_TYPES[job.weapon].name}</p>`:''}${tierInfo?.masteryLv?`<p>MASTER Lv.${tierInfo.masteryLv}</p>`:''}</div></article>`;}
-function bind(container){for(const b of container.querySelectorAll('[data-job-view]'))b.addEventListener('click',()=>{jobView=b.dataset.jobView;Audio_.tap();renderJobs();});const search=container.querySelector('.phase8-job-search');if(search)search.addEventListener('input',()=>{query=search.value;renderList(container)});for(const b of container.querySelectorAll('[data-tier]'))b.addEventListener('click',()=>{tierFilter=b.dataset.tier;renderList(container)});for(const b of container.querySelectorAll('[data-status]'))b.addEventListener('click',()=>{statusFilter=b.dataset.status;renderList(container)});for(const b of container.querySelectorAll('[data-job-detail]'))b.addEventListener('click',()=>container.querySelector(`[data-detail-for="${b.dataset.jobDetail}"]`)?.classList.toggle('hidden'));for(const b of container.querySelectorAll('[data-job-switch]:not([disabled])'))b.addEventListener('click',()=>{const r=state.changeJob(b.dataset.jobSwitch);if(r.ok)renderList(container)});}
-function renderSubview(container,render){container.innerHTML=tabs();const sub=document.createElement('div');container.appendChild(sub);render(sub);for(const b of container.querySelectorAll('[data-job-view]'))b.addEventListener('click',()=>{jobView=b.dataset.jobView;Audio_.tap();renderJobs();});}
-function renderList(container){
-  if(jobView==='wayfarer'){renderSubview(container,sub=>renderWayfarerTree(sub,{refresh:()=>renderJobs()}));return;}
-  const mastered=state.masteredSet(),all=['basic','advanced','special','hero'].flatMap(t=>jobsByTier(t)),filtered=all.filter(j=>matches(j,mastered));container.innerHTML=tabs()+toolbar(all,mastered)+`<div class="phase8-job-result-head"><strong>${filtered.length}件</strong><span>詳細は必要な職だけ展開</span></div><div class="phase8-job-list">${filtered.map(j=>compactCard(j,mastered)).join('')||'<div class="hint">条件に合う職業がありません。</div>'}</div>`;bind(container);}
-export function renderJobs(){const container=document.getElementById('jobTiers');renderList(container);}
+
+let jobView='list', expanded=null;
+const views=[['list','職業一覧'],['wayfarer','旅人星盤']];
+const tabs=()=>`<div class="job-view-tabs">${views.map(([id,label])=>
+  `<button class="job-view-tab ${jobView===id?'active':''}" data-job-view="${id}">${label}</button>`).join('')}</div>`;
+
+function routes(job) {
+  const choices=state.job3SpecializationStatus?.(job.id)||[];
+  if(!choices.length)return '';
+  return `<div class="career-routes">${choices.map(r=>`<section>
+    <button class="inline-btn" data-route="${r.id}" data-owner="${job.id}" aria-pressed="${r.selected}" ${r.selected?'disabled':''}>${r.selected?'選択中　':''}${r.name}</button>
+    <p>${r.desc}</p>
+    ${r.nodes.map(n=>`<div class="${n.active&&r.selected?'career-on':''}">${n.level==='master'?'習得完了':'Lv.'+n.level}　${n.desc}</div>`).join('')}
+  </section>`).join('')}</div>`;
+}
+
+function card(job,legacy=false) {
+  const id=job.id, active=state.currentJobId===id&&!state.data.activeSecretJobId;
+  const unlocked=state.canSwitchTo(id), mastered=state.isMastered(id);
+  const level=state.jobProgress(id).level, max=TIERS[job.tier]?.masteryLv;
+  const disabled=active||!unlocked||!state.canChangeAwayFromCurrent();
+  const techniques=[...(job.skills||[]),...(job.spells||[])].map(t=>t.name||t.id).join('・');
+  const opened=expanded===id;
+  return `<article class="phase8-job-row ${active?'current':''} ${unlocked?'':'locked'}">
+    <button class="career-info" data-job-detail="${id}" aria-expanded="${opened}">
+      <strong>${job.name}</strong> ${mastered?'★':''}
+      <small>${unlocked?'Lv.'+level+(mastered?'　マスター':max?' / '+max:''):unlockRequirementText(id)}　${opened?'▴':'▾'}</small>
+    </button>
+    <button class="job-card-btn" data-job-switch="${id}" ${disabled?'disabled':''}>${active?'使用中':!unlocked?'未解放':'転職'}</button>
+    ${!opened?'':`<div class="phase8-job-detail">
+      <p>${job.desc||''}</p><p>得意武器　${WEAPON_TYPES[job.weapon]?.name||job.weapon||'—'}</p>
+      <p>${techniques}</p>${unlocked&&!legacy?routes(job):''}
+    </div>`}
+  </article>`;
+}
+
+function list() {
+  const mastered=state.masteredSet(), total=allJobs(), current=state.displayJob?.()||state.currentJob;
+  const old=[...new Set([state.currentJobId,...Object.keys(state.data.jobs),...mastered])]
+    .filter(id=>!isCareer(id)&&getJob(id)&&state.canSwitchTo(id));
+  const groups=CAREERS.map(([root,a,b])=>`<section class="career-group">
+    <div class="career-heading">${getJob(root).name}系　${mastered.has(root)?'上級職を選べます':'基本職 Lv.'+TIERS.basic.masteryLv+' で分岐'}</div>
+    ${card(getJob(root))}<div class="career-branches">${card(getJob(a))}${card(getJob(b))}</div>
+  </section>`).join('');
+  return `<div class="phase8-job-toolbar">
+    <div class="phase8-job-stats"><strong>${current.name} Lv.${state.currentLevel}</strong><span>解放 ${total.filter(j=>state.canSwitchTo(j.id)).length} / ${total.length}</span></div>
+    <small>職名をタップして技と育成方針を確認。方針は無料で変更できます。</small>
+  </div>
+  <div class="phase8-job-list">${groups}
+    <section class="career-group"><div class="career-heading">勇者への道　${Math.min(3,masteredPaths(mastered))} / 3 系統</div>${card(getJob('hero'))}</section>
+    ${old.length?`<details class="career-group" ${old.includes(state.currentJobId)||old.includes(expanded)?'open':''}><summary>旧職の記録（${old.length}）</summary><p>以前の育成内容はそのまま使えます。</p>${old.map(id=>card(getJob(id),true)).join('')}</details>`:''}
+  </div>`;
+}
+
+export function renderJobs(){
+  const container=document.getElementById('jobTiers');
+  if(!container)return;
+  container.innerHTML=tabs()+(jobView==='list'?list():'');
+  if(jobView==='wayfarer'){
+    const sub=document.createElement('div');
+    container.appendChild(sub);
+    renderWayfarerTree(sub,{refresh:renderJobs});
+  }
+  const bind=(selector,fn)=>container.querySelectorAll(selector).forEach(b=>b.addEventListener('click',()=>{
+    Audio_.tap();
+    fn(b.dataset);
+    renderJobs();
+  }));
+  bind('[data-job-view]',d=>{jobView=d.jobView;});
+  bind('[data-job-detail]',d=>{expanded=expanded===d.jobDetail?null:d.jobDetail;});
+  bind('[data-job-switch]:not([disabled])',d=>{state.changeJob(d.jobSwitch);});
+  bind('[data-route]:not([disabled])',d=>{
+    if(isCareer(d.owner)&&state.canSwitchTo(d.owner))state.setJob3Specialization(d.owner,d.route);
+  });
+}

@@ -1,14 +1,7 @@
-/* Phase 8 unified job view: basic(15) + advanced(30) + special(10) + hero(1),
-   the hand-authored tiered/fusion roster. The 75 auto-generated Fusion pairs
-   (data/jobFusion.js) stay computed below (FUSIONS) for save-id compatibility
-   and getJob() fallback only -- they are deliberately excluded from the
-   active/selectable roster (user decision 2026-09-08: trim the near-duplicate
-   auto-generated pairs, keep the tiered system that actually has content).
-   The C1 Job Identity Rework's flat 10-job roster is retired the same way:
-   each of its 7 real c1Combat loops is grafted onto its nearest tiered
-   advanced job below instead of replacing the roster outright. */
+// The full historical catalog stays readable for saves, technique IDs and fusion metadata.
+// Only the six paths below participate in normal career progression.
 import { allJobs as legacyAllJobs, getJob as legacyGetJob, computeStats as legacyComputeStats, TIER_INFO } from './jobs.js';
-import { fusionRuntimeJobs, fusionUnlockState, fusionRequirementText } from './fusionRuntime.js';
+import { fusionRuntimeJobs } from './fusionRuntime.js';
 import { computeC1JobStats, getC1RuntimeJob, C1_TO_LEGACY_HOST } from './jobIdentityMigration.js';
 
 const LEGACY = legacyAllJobs();
@@ -36,10 +29,54 @@ const GRAFTED_ADVANCED = ADVANCED.map((job) => {
   const c1Combat = c1Id ? getC1RuntimeJob(c1Id)?.c1Combat : null;
   return c1Combat ? Object.freeze({ ...job, c1Combat }) : job;
 });
-const ALL = Object.freeze([...BASIC, ...GRAFTED_ADVANCED, ...SPECIAL, ...HERO]);
+const ARCHIVE = new Map([...BASIC,...GRAFTED_ADVANCED,...SPECIAL,...HERO].map(j=>[j.id,j]));
+export const CAREERS = Object.freeze([
+  ['warrior','paladin','battlemaster'],
+  ['fighter','fistsaint','ninja'],
+  ['mage','archmage','spellblade'],
+  ['priest','pope','sage'],
+  ['thief','assassinfist','treasurehunter'],
+  ['hunter','beasttamer','spiritking'],
+].map(row=>Object.freeze(row)));
+const titles={
+  paladin:'聖騎士',battlemaster:'狂戦士',assassinfist:'暗殺者',pope:'大神官',
+  hunter:'魔物使い',beasttamer:'魔獣使い',spiritking:'召喚士',
+};
+const descriptions={
+  paladin:'聖盾で守りを固め、回復と反撃を両立する。',
+  fistsaint:'連続攻撃を重ねて連環拳の威力を引き出す。',
+  archmage:'炎・氷・雷の上位呪文で敵を一掃する。',
+  spellblade:'攻撃と魔力の高い方を重視して属性剣を放つ。',
+  sage:'攻撃と回復の呪文を使い分け、魔法障壁で身を守る。',
+  assassinfist:'急所を狙う会心攻撃と、瀕死からの一撃に特化する。',
+  treasurehunter:'発掘と目利きで戦利品を集める。くらやみ斬りで弱らせ、影狩りで追撃する。',
+  hunter:'弓で敵を足止めし、仲間の攻撃威力を10%上げる。',
+  beasttamer:'獣化と咆哮で前線を支え、仲間の攻撃威力を25%上げる。',
+  spiritking:'精霊の矢と号令を使う。4ターンごとに精霊を召喚して追撃する。',
+  battlemaster:'破甲撃で防御を崩し、HP半分以下で攻撃力が20%上がる。',
+  pope:'祈りと聖域で守りを固め、神罰で反撃する。',
+  hero:'異なる3系統を極めた者。剣技と号令で戦う。',
+};
+function career(id,tier,parent){
+  const base=ARCHIVE.get(id);
+  if(!base)throw Error('Missing career '+id);
+  // Give auto battle a turn to follow the debuff with Shadow Hunt.
+  const skills=id==='treasurehunter'
+    ? Object.freeze([...base.skills,
+        {...ARCHIVE.get('thief').skills.find(s=>s.id==='thief_dark_slash'),cooldownTurns:1},
+        {...ARCHIVE.get('scoutmaster').skills.find(s=>s.id==='scoutmaster_shadowhunt'),learnLevel:20}])
+    : base.skills;
+  return Object.freeze({...base,skills,tier,name:titles[id]||base.name,desc:descriptions[id]||base.desc,
+    requires:Object.freeze(parent?[parent]:[]),requiresCount:undefined});
+}
+const ALL=Object.freeze([
+  ...CAREERS.map(([id])=>career(id,'basic')),
+  ...CAREERS.flatMap(([parent,...ids])=>ids.map(id=>career(id,'advanced',parent))),
+  career('hero','hero'),
+]);
 const BY_ID = new Map(ALL.map(j => [j.id, j]));
 
-export function getJob(id) { return BY_ID.get(id) || FUSIONS.find((job) => job.id === id) || legacyGetJob(id); }
+export function getJob(id) { return BY_ID.get(id) || ARCHIVE.get(id) || FUSIONS.find((job) => job.id === id) || legacyGetJob(id); }
 export function allJobs() { return [...ALL]; }
 export function jobsByTier(tier) { return ALL.filter(j => j.tier === tier); }
 export function fusionJobs() { return [...FUSIONS]; }
@@ -54,16 +91,22 @@ export function computeStats(jobId, level) {
   for (const k of ['hp','mp','atk','def','mag']) out[k] = Math.round(out[k]);
   out.spd = Math.round(out.spd * 10) / 10; out.critPct = Math.min(100, Math.round((5 + out.crit * .8) * 10) / 10); return out;
 }
-export function isUnlocked(jobId, masteredSet) {
-  if (getC1RuntimeJob(jobId)) return true;
-  const f = fusionUnlockState(jobId, masteredSet); if (f) return f.unlocked;
-  const job = getJob(jobId); if (!job) return false; if (job.tier === 'basic') return true;
-  if (job.requiresCount) { const pool=jobsByTier(job.requiresCount.tier).map(j=>j.id); return pool.filter(id=>masteredSet.has(id)).length>=job.requiresCount.count; }
-  return (job.requires||[]).every(id=>masteredSet.has(id));
+export function masteredPaths(mastered) {
+  return CAREERS.filter(([,a,b])=>mastered.has(a)||mastered.has(b)).length;
 }
-export function unlockRequirementText(jobId) {
-  const f = fusionRequirementText(jobId, getJob); if (f) return f;
-  const job=getJob(jobId); if(!job)return ''; if(job.tier==='basic')return '最初から選択可能'; if(job.requiresCount)return `特級職を${job.requiresCount.count}つ以上マスター`;
-  return (job.requires||[]).map(id=>getJob(id)?.name||id).join('＋')+' を両方マスター';
+export function isCareer(id){return BY_ID.has(id);}
+export function isUnlocked(id,mastered) {
+  const job=BY_ID.get(id);
+  if(!job)return false;
+  if(job.tier==='basic'||mastered.has(id))return true;
+  if(id==='hero')return masteredPaths(mastered)>=3 || SPECIAL.filter(j=>mastered.has(j.id)).length>=3;
+  return mastered.has(job.requires[0]);
+}
+export function unlockRequirementText(id) {
+  const job=BY_ID.get(id);
+  if(!job)return '旧セーブ専用';
+  if(job.tier==='basic')return '最初から選択可能';
+  if(id==='hero')return '異なる3系統で上級職を1つずつマスター';
+  return getJob(job.requires[0]).name+'をマスター';
 }
 export const TIERS = TIER_INFO;

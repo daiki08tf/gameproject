@@ -21,5 +21,5 @@ test('generated Fusion jobs expose playable advanced records',()=>{
 
 test('legacy advanced IDs are still canonical runtime jobs',()=>{
   assert.equal(getJob('spellblade').name,'魔法剣士');
-  assert.equal(getJob('paladin').name,'パラディン');
+  assert.equal(getJob('paladin').name,'聖騎士');
 });

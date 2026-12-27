@@ -1,12 +1,17 @@
 /* Phase 8 — live switching bridge for the 75 generated Fusion Jobs. */
 import { state } from '../state.js';
 import { getJob as legacyGetJob, computeStats as legacyComputeStats, TIERS } from '../data/jobs.js';
-import { getJob, isUnlocked, computeStats } from '../data/jobsPhase8.js';
+import { getJob, isUnlocked, isCareer, computeStats } from '../data/jobsPhase8.js';
 import { chainMethod } from './patchUtils.js';
 
 Object.defineProperty(state, 'currentJob', { configurable:true, get(){ return getJob(this.data.currentJobId); } });
 
-state.canSwitchTo = function phase8CanSwitchTo(jobId){ return isUnlocked(jobId, this.masteredSet()); };
+// Keep already trained careers usable; never delete or merge their mastery and EXP.
+state.canSwitchTo = function phase8CanSwitchTo(jobId){
+  if(!getJob(jobId))return false;
+  return isUnlocked(jobId,this.masteredSet()) || Object.hasOwn(this.data.jobs,jobId) ||
+    (!isCareer(jobId) && this.isMastered(jobId));
+};
 state.changeJob = function phase8ChangeJob(jobId){
   if(!this.canChangeAwayFromCurrent()) return {ok:false,reason:'current_locked'};
   if(!this.canSwitchTo(jobId)) return {ok:false,reason:'target_locked'};
@@ -41,6 +46,7 @@ state.phase8JobRuntimeStatus=function(){const current=getJob(this.currentJobId);
 queueMicrotask(()=>{
   if(typeof state.setActiveFusion!=='function') return;
   chainMethod(state, 'setActiveFusion', (activate) => function phase8ActivateFusion(fusionId){
+    if(fusionId?.startsWith('fusion_')&&!this.canSwitchTo(fusionId))return false;
     const ok=activate(fusionId); if(!ok||!fusionId?.startsWith('fusion_')) return ok;
     if(!this.data.jobs[fusionId]) this.data.jobs[fusionId]={level:1,exp:0};
     this.data.currentJobId=fusionId; this.save(); return true;

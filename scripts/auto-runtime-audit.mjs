@@ -26,6 +26,95 @@ const {session,handleGear}=await import('../js/screens/autoRewards.js');
 const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
+if(process.argv.includes('--careers')){
+  const {CAREERS,allJobs,getJob}=await import('../js/data/jobsPhase8.js');
+  const {renderJobs}=await import('../js/screens/jobs.js');
+  const roster=allJobs();
+  const reset=()=>{state.data=JSON.parse(initial);};
+  const master=id=>{
+    assert.ok(state.changeJob(id).ok,id);
+    for(let i=0;i<80&&!state.isMastered(id);i++)state.gainExp(20000);
+    assert.ok(state.isMastered(id),id);
+  };
+  assert.equal(roster.length,19);
+  assert.equal(roster.filter(j=>state.canSwitchTo(j.id)).length,6);
+  renderJobs();
+  const panel=document.getElementById('jobTiers');
+  assert.equal(panel.innerHTML.match(/data-job-switch=/g).length,19);
+  assert.ok(!panel.innerHTML.includes('旧職の記録'));
+  assert.equal(state.changeJob('merchant').ok,false);
+  assert.equal(state.changeJob('fusion_warrior_merchant').ok,false);
+  assert.equal(state.changeJob('hero').ok,false);
+  for(const [base,a,b] of CAREERS){
+    reset();
+    assert.ok(!state.canSwitchTo(a)&&!state.canSwitchTo(b));
+    master(base);
+    for(const id of [a,b]){
+      assert.ok(state.canSwitchTo(id),id);
+      master(id);
+      const routes=state.job3SpecializationStatus(id);
+      assert.equal(routes.length,2);
+      assert.ok(state.setJob3Specialization(id,routes[1].id));
+      assert.equal(state.job3ActiveNodes().length,3);
+      state.save();state.data=state._load();
+      assert.equal(state.currentJob.name,getJob(id).name);
+      assert.equal(state.job3SelectedRoute(id),routes[1].id);
+    }
+    assert.ok(!state.canSwitchTo('hero'));
+  }
+  reset();
+  for(const [base,a] of CAREERS.slice(0,3)){master(base);master(a);}
+  assert.ok(state.changeJob('hero').ok);
+  reset();
+  for(const j of roster){
+    state.data.mastered=CAREERS.flat();
+    assert.ok(state.changeJob(j.id).ok);
+    const e=new BattleEngine('1-1');
+    assert.equal(e.job.name,j.name);
+    assert.ok(Number.isFinite(e.player.hp)&&e.player.hp>0);
+    if(j.id==='treasurehunter'){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.player.mp=e.player.maxMp=100;
+      assert.equal(chooseCommand(e).techId,'thief_dark_slash');
+    }
+    if(j.id==='battlemaster'){
+      const normal=e._effectiveAtk();
+      e.player.hp=1;
+      assert.ok(e._effectiveAtk()>normal);
+    }
+    if(j.id==='spiritking'){
+      e.round=3;
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      for(const enemy of e.aliveEnemies)enemy.maxHp=enemy.hp=1e9;
+      const out=e.advanceTurn({type:'attack',targetId:e.aliveEnemies[0].id});
+      assert.equal(out.events.filter(x=>x.result?.name==='精霊召喚・星の矢').length,1);
+    }
+  }
+  reset();
+  state.data.jobs.merchant={level:57,exp:31};
+  state.data.mastered.push('merchant');
+  state.data.currentJobId='merchant';
+  state.save();state.data=state._load();
+  renderJobs();
+  assert.ok(panel.innerHTML.includes('旧職の記録'));
+  assert.ok(state.changeJob('warrior').ok&&state.changeJob('merchant').ok);
+  assert.equal(state.currentLevel,57);assert.equal(state.currentExp,31);
+  reset();
+  assert.equal(state.chooseLifeSkill('merchant'),false);
+  state.data.settlementBuildings.hall=10;
+  state.data.settlementBuildings.market=5;
+  const base=state.settlementEffect('goldMult');
+  assert.ok(state.chooseLifeSkill('merchant'));
+  assert.equal(state.settlementEffect('goldMult'),base+0.04);
+  state.save();state.data=state._load();
+  assert.equal(state.settlementEffect('goldMult'),base+0.04);
+  assert.ok(state.chooseLifeSkill('craftsman'));
+  assert.equal(state.settlementEffect('goldMult'),base);
+  assert.equal(state.lifeSkills().filter(t=>t.active).length,1);
+  assert.ok(state.chooseLifeSkill(null));
+  console.log('Careers: 19 playable, 12 promotions, Hero, legacy switching, trade and save checks passed');
+  process.exit();
+}
 if(process.argv.includes('--smoke')){
   const {TextBattleScreen}=await import('../js/screens/textBattle.js');
   const {stageFromCard}=await import('../js/patches/finalIntegrationUi.js');
