@@ -27,3 +27,8 @@ test('settlement goals include prerequisites and spend only surplus on project t
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--projects'],{encoding:'utf8',timeout:30000}),/9 facilities, exact costs/);
 });
+
+test('chapter trails retain both routes, rare encounters and one-time bonuses after reload',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--trails'],{encoding:'utf8',timeout:90000}),/Trail checks passed: 48 chapters/);
+});

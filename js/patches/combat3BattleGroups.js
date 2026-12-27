@@ -4,6 +4,8 @@ import { buildBattleGroups, battleGroupEnemyCount } from '../data/battleGroups.j
 function ensureGroups(engine){
   if(engine._combat3GroupsReady)return;
   const groups=buildBattleGroups(engine.stage);
+  const trail=engine.encounterQueue.find(spec=>spec.trail);
+  if(trail)groups.unshift({id:'trail',label:'隠し道・'+trail.trail.label,bossWave:false,trail:trail.trail,enemies:[{type:trail.type,count:1}]});
   engine.encounterQueue=groups.map((g,i)=>({...g,_combat3Group:true,index:i,total:groups.length}));
   engine.totalToDefeat=battleGroupEnemyCount(groups);
   engine.currentBattleGroup=null;
@@ -24,7 +26,7 @@ BattleEngine.prototype.beginNextEncounter=function(){
   if(!spec)return null;
   if(!spec._combat3Group){ this.encounterQueue.unshift(spec); return originalBegin.call(this); }
   const group=[];
-  for(const member of spec.enemies){ for(let i=0;i<member.count;i++)group.push(this._spawnEnemy(member.type)); }
+  for(const member of spec.enemies){ for(let i=0;i<member.count;i++)group.push(spec.trail ? this._spawnTrailEnemy(member.type) : this._spawnEnemy(member.type)); }
   this.enemies=group;
   this.currentBattleGroup={id:spec.id,label:spec.label,bossWave:spec.bossWave,index:spec.index+1,total:spec.total};
   this._freshGroupPending=true;

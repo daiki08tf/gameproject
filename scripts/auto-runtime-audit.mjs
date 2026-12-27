@@ -26,6 +26,82 @@ const {session,handleGear}=await import('../js/screens/autoRewards.js');
 const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
+if(process.argv.includes('--trails')){
+  const {trailView, trailOutcome}=await import('../js/data/stages.js');
+  const {ENEMY_TYPES}=await import('../js/data/enemies.js');
+  const chapters=CHAPTERS.filter(ch=>/^ch\d+$/.test(ch.id));
+  const names=new Set();
+  const areas=new Set();
+  let n=92;
+  Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+  function finish(e){
+    e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e10;
+    for(let i=0;i<400&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.advanceTurn(chooseCommand(e,null,'custom'));
+    }
+    assert.ok(e.finalResult?.cleared,e.stage.id);
+    assert.ok(e.finalResult.trailMessage,e.stage.id);
+  }
+  for(const chapter of chapters){
+    state.data=JSON.parse(initial);
+    const stage=chapter.stages[0];
+    const view=()=>trailView(chapter,stage,state.data);
+    const run=id=>new BattleEngine(stage.id,null,{hunt:true,trailChoice:id});
+    const size=run('').totalToDefeat;
+    assert.equal(run('ridge').totalToDefeat,size);
+    assert.equal(view().open,false);
+    for(let i=0;i<3;i++){
+      const old=view().last;
+      finish(new BattleEngine(stage.id));
+      assert.notEqual(old,view().last);
+    }
+    assert.equal(view().open,true);
+    areas.add(view().name);
+    assert.ok(view().entries.filter(Boolean).length >= 2);
+    const journal=JSON.stringify(view().entries);
+    for(const s of chapter.stages.filter(s=>trailView(chapter,s,state.data))){
+      assert.ok(s.waves.some(w=>ENEMY_TYPES[w.type]&&!ENEMY_TYPES[w.type].boss),s.id);
+    }
+    assert.equal(run('invalid').totalToDefeat,size);
+    for(const args of [[false,false],[false,true]]){
+      const failed=run('brook');
+      failed._finishBattle(...args);
+      assert.equal(view().marks,0);
+      assert.ok(!failed.finalResult.trailMessage);
+    }
+    assert.equal(JSON.stringify(view().entries),journal);
+    for(const [id,marks,stones] of [['brook',1,1],['ridge',3,5],['ridge',3,2]]){
+      const e=run(id);
+      assert.equal(e.totalToDefeat,size+1);
+      e.beginNextEncounter();
+      const foe=e.aliveEnemies[0];
+      assert.ok(foe.name.includes(e.trailPath.foe),foe.name);
+      assert.equal(foe.rank,'rare');
+      names.add(e.trailPath.foe);
+      const before=state.data.manastone;
+      finish(e);
+      assert.ok(state.data.manastone>=before+stones);
+      const paid=state.data.manastone;
+      e._finishBattle(true,false);
+      assert.equal(state.data.manastone,paid);
+      assert.ok(e.finalResult.trailMessage.includes('魔石 +'+stones));
+      assert.equal(view().marks,marks);
+      state.data=state._load();
+      assert.equal(view().marks,marks);
+    }
+    assert.equal(run('').totalToDefeat,size);
+    delete state.data.trailJournal;
+    for(const s of chapter.stages.slice(0,3))state.recordStageResult(s.id,true);
+    assert.equal(view().open,true);
+    const variants=new Set(Array.from({length:6},(_,i)=>trailOutcome(view(),null,()=>i/6).record.last));
+    assert.equal(variants.size,6);
+  }
+  assert.equal(names.size,12);
+  assert.equal(areas.size,6);
+  console.log('Trail checks passed:',chapters.length,'chapters, 6 areas, 12 rare variants');
+  process.exit();
+}
 if(process.argv.includes('--projects')){
   const {bindProjectPanel}=await import('../js/patches/settlementUi.js');
   const {renderResult}=await import('../js/screens/result.js');

@@ -27,7 +27,7 @@
      の実弾飛翔なども不要。予兆→次ターンで着弾、という時間構造だけを流用）。
    ============================================================ */
 import { state } from './state.js';
-import { findStage } from './data/stages.js';
+import { findStage, trailView, trailOutcome } from './data/stages.js';
 import { ENEMY_TYPES } from './data/enemies.js';
 import { getItem, RARITY, rarityIndex } from './data/equipment.js';
 import { getRune } from './data/runes.js';
@@ -241,6 +241,16 @@ export class BattleEngine {
       }
     }
     this.totalToDefeat = this.stage.waves.reduce((s, w) => s + w.count, 0);
+    const trail = trailView(this.chapter, this.stage, state.data);
+    if (trail?.open && this.stage.hunt && launchOpts?.trailChoice) {
+      const path = trail.paths.find(p => p.id === launchOpts.trailChoice);
+      const base = this.stage.waves.find(w => ENEMY_TYPES[w.type] && !ENEMY_TYPES[w.type].boss);
+      if (path && base) {
+        this.trailPath = path;
+        this.encounterQueue.unshift({ type:base.type, count:1, trail:path });
+        this.totalToDefeat++;
+      }
+    }
     this.defeated = 0;
     this.enemies = []; // 現在の遭遇グループ（生存者のみ残す）
     this.round = 0;
@@ -265,7 +275,7 @@ export class BattleEngine {
     const spec = this.encounterQueue.shift();
     if (!spec) return null;
     const group = [];
-    for (let i = 0; i < spec.count; i++) group.push(this._spawnEnemy(spec.type));
+    for (let i = 0; i < spec.count; i++) group.push(spec.trail ? this._spawnTrailEnemy(spec.type) : this._spawnEnemy(spec.type));
     this.enemies = group;
     // TextBattleScreen側が「コマンドを選ぶ前に敵の姿を見せる」ためにこのメソッドを
     // advanceTurn()より前に呼んでおける（表示専用の呼び出し）ように、この
@@ -278,6 +288,20 @@ export class BattleEngine {
     return { type: 'encounterStart', enemies: group.map((e) => ({ id: e.id, name: e.name, boss: e.boss, elite: e.elite, rare: e.rank === 'rare' || !!e.rareIdentity, roamer: !!e.roamerId })) };
   }
 
+  _spawnTrailEnemy(type) {
+    this._enteringTrail = true;
+    try {
+      const foe = this._spawnEnemy(type);
+      foe.rank = 'rare';
+      foe.rareIdentity = true;
+      foe.hp = foe.maxHp = Math.ceil(foe.maxHp * this.trailPath.hp);
+      foe.atk = Math.ceil(foe.atk * this.trailPath.atk);
+      return foe;
+    } finally {
+      this._enteringTrail = false;
+    }
+  }
+
   _spawnEnemy(type) {
     // Session 7 — 巣穴（roamerLair）のwaveは 'roamer:<id>' でRoamerを
     // 直接配置する（乱数ではなく「縄張りに来れば会える」狩り）。
@@ -288,7 +312,7 @@ export class BattleEngine {
     }
     // 巡回（Hunt）中、ごくまれに「名もなき強敵」（Roamer）が非Boss
     // スロットへ紛れ込む。1バトル1体まで。匂い袋で出現率を底上げできる。
-    if (this.stage.hunt && !this._roamerSpawned && !ENEMY_TYPES[type]?.boss
+    if (!this._enteringTrail && this.stage.hunt && !this._roamerSpawned && !ENEMY_TYPES[type]?.boss
         && Math.random() < (HUNT_LAYER.ROAMER_CHANCE + (this._lureBonus || 0) + (state.playerTreeRoamerBonus?.() || 0)
             + (this._climate?.huntMods?.roamerChanceBonus || 0))) {
       const roamerId = pickRoamerForChapter(this.chapter?.num || 1);
@@ -321,7 +345,7 @@ export class BattleEngine {
     // Hunt（巡回）モード：クリア済みStageの周回では非Boss敵が一定率で
     // Elite化する。素体倍率と撃破報酬倍率はAbyssのEliteと共通値を再利用
     // するが、abyssEliteRewardMult（深淵ツリー報酬）は対象外。
-    else if (!t.boss && this.stage.huntEliteChance
+    else if (!this._enteringTrail && !t.boss && this.stage.huntEliteChance
         && Math.random() < Math.min(0.9, this.stage.huntEliteChance + (this._climate?.huntMods?.rareChanceBonus || 0))) {
       elite = true;
       hp = Math.round(hp * ABYSS_EXPANSION_LAYER.ELITE_HP_MULT);
@@ -358,6 +382,11 @@ export class BattleEngine {
       if (profile.summon) enemy.summonTurns = roundsFromSeconds(BOSS_AI_LAYER.SUMMON_INTERVAL_SEC);
       enemy.pendingSpecial = null; // 予兆ターン中の攻撃種別（元指示7番）
       this.boss = enemy;
+    }
+    if (this._enteringTrail) {
+      enemy.name = this.trailPath.foe;
+      enemy.rareIdentity = true;
+      enemy.rank = 'rare';
     }
     return enemy;
   }
@@ -2461,6 +2490,7 @@ export class BattleEngine {
     let bonusItem = null;
     let stageExp = 0;
     let stageGold = 0;
+    let trailMessage = '';
     try {
       if (cleared) {
         stageExp = Math.round(this.stage.rewards.exp * this._expMult());
@@ -2483,7 +2513,18 @@ export class BattleEngine {
         if (this.stage.isAbyss) {
           state.recordAbyssClear(this.stage.abyssDepth);
         } else {
+          const trail = trailView(this.chapter, this.stage, state.data);
           const res = state.recordStageResult(this.stage.id, true);
+          if (trail) {
+            const outcome = trailOutcome(trail, this.trailPath);
+            (state.data.trailJournal ??= {})[this.chapter.id] = outcome.record;
+            const extra = Math.round(stageGold * outcome.goldRate);
+            const gained = extra ? state.gainGold(extra) : 0;
+            stageGold += gained;
+            if (outcome.stones) state.addManastone(outcome.stones);
+            trailMessage = outcome.message + (extra ? '　+' + gained + 'G' : '');
+            state.save();
+          }
           firstClear = res.wasFirstClear;
           if (firstClear && this.stage.firstClear && this.stage.firstClear.itemId) {
             const rewardId=this.stage.firstClear.itemId;
@@ -2506,6 +2547,7 @@ export class BattleEngine {
       expGained: cleared ? this.runExp + stageExp : this.runExp,
       goldGained: cleared ? this.runGold + stageGold : this.runGold,
       items, firstClear,
+      ...(trailMessage ? { trailMessage } : {}),
     };
   }
 }

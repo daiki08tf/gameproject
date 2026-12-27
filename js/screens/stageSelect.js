@@ -1,4 +1,4 @@
-import { CHAPTERS } from '../data/stages.js';
+import { CHAPTERS, trailView } from '../data/stages.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
 import { buildRiftStage } from '../data/riftStages.js';
@@ -208,7 +208,56 @@ export function renderStageSelect(chapterIndex, onPick) {
 let currentBlessingChoices = [];
 let selectedBlessingId = null;
 
+function renderTrailChoice(stage) {
+  document.getElementById('trailChoicePanel')?.remove?.();
+  const chapter = CHAPTERS.find(c => c.stages.some(s => s.id === stage.id));
+  const trail = trailView(chapter, stage, state.data);
+  if (!trail) return;
+  const panel = document.createElement('div');
+  panel.id = 'trailChoicePanel';
+  const title = document.createElement('strong');
+  title.textContent = trail.name + '　手がかり ' + trail.clues + '/3';
+  const hint = document.createElement('p');
+  hint.textContent = trail.clues < 3 ? 'この章の本編をクリアして隠し道を探そう。再戦でも集まる。'
+    : '踏破済みのステージで隠し道を選べます。';
+  panel.append(title, hint);
+  if (trail.open && stage.hunt) {
+    stage.trailChoice = '';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', '隠し道を選ぶ');
+    select.add(new Option('通常の巡回', ''));
+    for (const path of trail.paths) {
+      const mark = trail.marks & path.bit ? '踏破済' : '未踏';
+      select.add(new Option(path.label + '・' + path.foe + '　魔石 +' + path.stones + '　' + mark, path.id));
+    }
+    const paint = () => {
+      stage.trailChoice = select.value;
+      const path = trail.paths.find(p => p.id === select.value);
+      hint.textContent = path
+        ? path.foe + 'が先に出現。HP ×' + path.hp + '／攻撃 ×' + path.atk + '。ステージ勝利で魔石を獲得。再挑戦でも同じ道を通ります。'
+        : trail.lore + (trail.marks === 3 ? '　両道制覇済み' : '　両道の初制覇で魔石 +3。');
+    };
+    select.addEventListener('change', paint);
+    paint();
+    panel.appendChild(select);
+  }
+  const journal = document.createElement('details');
+  const heading = document.createElement('summary');
+  const found = trail.entries.filter(Boolean).length;
+  const completed = Object.values(state.data.trailJournal || {}).filter(entry => entry?.marks === 3).length;
+  heading.textContent = 'この章の探索記録 ' + found + '/6　両道制覇 ' + completed + '章';
+  journal.appendChild(heading);
+  trail.entries.forEach((entry, i) => {
+    const line = document.createElement('p');
+    line.textContent = (i + 1) + '. ' + (entry || '未発見');
+    journal.appendChild(line);
+  });
+  panel.appendChild(journal);
+  document.getElementById('confirmStageRewards').after(panel);
+}
+
 export function renderStageConfirm(stage) {
+  renderTrailChoice(stage);
   document.getElementById('confirmStageName').textContent = stage.name;
   document.getElementById('confirmStageRec').textContent = stage.itemPowerTarget ? `推奨Lv ${stage.recLevel} / 目標IP ${stage.itemPowerTarget}` : `推奨Lv ${stage.recLevel}`;
   const rewardText = stage.bounty ? `討伐報酬: 経験値 ${stage.rewards.exp} / ゴールド ${stage.rewards.gold} / 初回討伐で固有の戦利品` : `クリア報酬: 経験値 ${stage.rewards.exp} / ゴールド ${stage.rewards.gold}${stage.firstClear ? '（初回クリアで装備入手）' : ''}`;

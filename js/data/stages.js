@@ -95,3 +95,56 @@ export function isChapterUnlocked(chapterIndex,isStageCleared){if(chapterIndex==
 // Story Expansion must not silently move the already-live Abyss gate when new story chapters are appended.
 // 外伝(gaiden)は本編の踏破条件にも含めない — 任意の寄り道なので。
 export function isAbyssUnlocked(isStageCleared){return CHAPTERS.filter(ch=>ch.num<=25&&!ch.gaiden).every(ch=>isStageCleared(finalStageOf(ch).id));}
+
+// Each chapter has its own trail journal. Existing clears count towards discovery.
+const TRAILS = [
+  ['夜露の獣道','苔むす倒木の下に、青い足跡が二筋続く。','露角の白鹿','月喰い狼'],
+  ['水鏡の洞窟','水面の奥で、逆さの鐘が震えた。','玻璃の大蛙','深鐘の海蛇'],
+  ['灰灯の廃鉱','消えたはずの坑灯が、一本ずつ灯る。','熾火の土竜','炉心の鉄蟹'],
+  ['風葬の吊橋','踏み板のない場所に、羽根が浮かんでいる。','雲縫い隼','雷爪の怪鳥'],
+  ['霜柱の書庫','凍った頁に、見知らぬ名が浮かぶ。','霜紋の梟','雪墓の番犬'],
+  ['星屑の祭壇','石盤を回すと、足元に夜空が開いた。','星砂の狐','黒曜の麒麟'],
+];
+const SIGNS = [
+  ['逆さの道標','裏に刻まれた矢印を写した。',1],
+  ['渡し守の忘れ物','古い櫂の柄に、渡し場の地図が残っていた。',1],
+  ['蛍の行列','群れの先頭が二つの道を照らした。',2],
+  ['行商人の野営跡','焚き火の灰から小銭を拾った。',1,0.12],
+  ['旅人の石積み','石の隙間から古い銀貨が転がり落ちた。',1,0.18],
+  ['双子の流星','二本の光が同じ尾根の向こうに沈んだ。',2],
+];
+
+export function trailView(chapter, stage, data) {
+  if (!/^ch\d+$/.test(chapter?.id) || stage?.branch || stage?.bounty ||
+      !/^\d+-\d+$/.test(stage?.id) || !chapter.stages.some(s => s.id === stage.id)) return null;
+  const saved = data.trailJournal?.[chapter.id] || {};
+  const known = chapter.stages.filter(s => /^\d+-\d+$/.test(s.id) && data.stageProgress?.[s.id]?.cleared).length;
+  const clues = Math.min(3, Math.max(known, Number(saved.clues) || 0));
+  const [name, lore, scout, keeper] = TRAILS[(chapter.num - 1) % TRAILS.length];
+  const marks = (saved.marks | 0) & 3;
+  const paths = [
+    { id:'brook', label:'浅瀬', foe:scout, hp:1.5, atk:1, stones:1, bit:1 },
+    { id:'ridge', label:'険路', foe:keeper, hp:2, atk:1.2, stones:2, bit:2 },
+  ];
+  const seen = (saved.seen | 0) & 63;
+  const entries = SIGNS.map(([title, text], i) => seen & (1 << i) ? title + '　' + text : null);
+  return { name, lore, clues, marks, paths, last:saved.last, seen, entries,
+    open:clues === 3 && !!data.stageProgress?.[stage.id]?.cleared };
+}
+
+export function trailOutcome(view, path, rng = Math.random) {
+  // Skip the previous event without rerolling, even under a fixed test RNG.
+  const hasLast = Number.isInteger(view.last) && !!SIGNS[view.last];
+  let last = Math.floor(rng() * (SIGNS.length - Number(hasLast)));
+  if (hasLast && last >= view.last) last++;
+  const [title, text, progress, goldRate = 0] = SIGNS[last];
+  const clues = Math.min(3, view.clues + progress);
+  const marks = view.marks | (path?.bit || 0);
+  const completed = marks === 3 && view.marks !== 3;
+  const stones = (path?.stones || 0) + (completed ? 3 : 0);
+  const discovery = view.clues < 3 && clues === 3 ? '　隠し道を発見！ 再戦で探索可能' : '';
+  const hunt = path ? '　' + path.foe + '討伐・魔石 +' + stones + (completed ? '（両道制覇 +3込み）' : '') : '';
+  const seen = view.seen | (1 << last);
+  return { record:{ clues, marks, last, seen }, stones, goldRate,
+    message:title + '　' + text + '　' + view.name + ' ' + clues + '/3' + discovery + hunt };
+}
