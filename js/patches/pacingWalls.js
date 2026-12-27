@@ -92,9 +92,10 @@ BattleEngine.prototype._spawnEnemy = function (type) {
         !(this.worldTier?.rank > 0) && !state.isStageCleared(this.stage.id)) {
       const milestone = ch >= 10 && (ch % 5 === 0 || ch === 48);
       const life = ch === 5 ? 0.90 : milestone ? 1.30 + (ch - 10) * 0.025 + Math.max(0,ch - 20) * 0.085 : 1;
+      const pressure = {25:1.55,30:1.9,35:1.72,40:1.4,48:0.90}[ch] || 1;
       const attack = ch === 5 ? 0.92 : milestone ? (ch >= 25 ? 1.29 : 1.12) : 1;
       enemy.hp = enemy.maxHp = Math.max(1, Math.round(hp * life));
-      enemy.atk = Math.max(1, Math.round(enemy.atk * attack));
+      enemy.atk = Math.max(1, Math.round(enemy.atk * attack * pressure));
     }
     return enemy;
   }

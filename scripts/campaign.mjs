@@ -32,7 +32,10 @@ if(process.env.COMPARE){
  const {allJobs}=await import('../js/data/jobs.js');
  for(const stage of (process.env.STAGES||'5-5,25-8,48-8').split(',')){
   const snapshot=fs.readFileSync(process.env.COMPARE+'/'+stage,'utf8');
-  for(const job of allJobs()){
+  const ids=process.env.JOBS?.split(',');
+  const jobs=allJobs().filter(j=>!ids||ids.includes(j.id));
+  if(!jobs.length)throw Error('Unknown JOBS');
+  for(const job of jobs){
    for(const party of (process.env.PARTIES||'starter').split(',')){
     for(let n=1;n<=Number(process.env.TRIALS||1);n++){
      state.data=JSON.parse(snapshot);
@@ -52,11 +55,20 @@ if(process.env.COMPARE){
      }
      seed=n;
      const e=new BattleEngine(stage);
+     let allyDamage=0, allyHits=0, bossRounds=0, bossHp=0, bossAtk=0;
      for(let i=0;i<500&&!e.over;i++){
        if(!e.aliveEnemies.length)e.beginNextEncounter();
-       e.advanceTurn(chooseCommand(e,null,'balanced'));
+       const boss=e.aliveEnemies.find(x=>x.boss);
+       if(boss){bossRounds++;bossHp=boss.maxHp;bossAtk=boss.atk;}
+       const out=e.advanceTurn(chooseCommand(e,null,'balanced'));
+       for(const {result} of out.events||[]){
+         if(!result?.companion)continue;
+         for(const hit of result.targets||[]){
+           if(hit.damage>0){allyDamage+=hit.damage;allyHits++;}
+         }
+       }
      }
-     console.log(JSON.stringify([stage,job.name,party,n,e.finalResult?.cleared??null,e.round,e.player.atk,e.player.mag]));
+     console.log(JSON.stringify([stage,job.name,party,n,e.finalResult?.cleared??null,e.round,e.player.atk,e.player.mag,allyDamage,allyHits,bossRounds,bossHp,bossAtk,e.player.maxHp,Math.round(e.player.hp),level]));
     }
    }
   }

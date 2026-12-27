@@ -131,6 +131,20 @@ if(process.argv.includes('--smoke')){
   assert.equal(chooseCommand(caster).type,'attack');
   caster.round=3;
   assert.equal(chooseCommand(caster).techId,'cannon');
+  const {storyCompanionPower,companionDamage}=await import('../js/patches/companionBattle.js');
+  const finale={stage:{id:'48-8',recLevel:24800},chapter:{id:'ch48'}};
+  const trained={atk:1000,level:20000,nature:'balanced',traits:[]};
+  const child={...trained,generation:1};
+  assert.equal(storyCompanionPower({...child,level:1},finale),1);
+  assert.equal(storyCompanionPower(trained,finale),7);
+  assert.equal(storyCompanionPower(child,finale),16);
+  assert.equal(storyCompanionPower({...child,generation:100},finale),16);
+  assert.equal(storyCompanionPower(child,{stage:{id:'20-8'},chapter:{id:'ch20'}}),1);
+  assert.equal(storyCompanionPower(child,{...finale,worldTier:{rank:1}}),1);
+  for(const flag of ['hunt','cursed','branch','isAbyss','isRift','sideLocation','arenaTraining','bounty','settlementDefenseIncidentId']){
+    assert.equal(storyCompanionPower(child,{...finale,stage:{...finale.stage,[flag]:true}}),1);
+  }
+  assert.ok(companionDamage(child,{def:100},null,finale)>companionDamage(trained,{def:100},null,finale));
   console.log('Runtime checks passed');
   process.exit(0);
 }

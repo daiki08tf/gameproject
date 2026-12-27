@@ -177,6 +177,28 @@ test('screen timer advances once, repeats, and cancels on manual input and backg
   for(let i=0;i<3;i++){win();t.mock.timers.tick(3000);}
   assert.deepEqual(starts.slice(-5),['1-2','1-1','1-1','1-1','1-2']);
   assert.equal(get('tbAutoMode').value,'forward');
+
+  // A final boss has no forward button. Respect equip, but do not auto-sell.
+  if(!state.equipmentInstance){
+    state.equipmentInstance=id=>state.data.weaponInstances[id];
+    t.after(()=>{delete state.equipmentInstance;});
+  }
+  const equip=t.mock.method(state,'autoEquipBest',()=>{});
+  const sell=t.mock.method(state,'sellItem',()=>false);
+  settings.sell.checked=true;
+  for(const enabled of [false,true]){
+    settings.equip.checked=enabled;
+    start('1-5');
+    setMode('forward');
+    state.recordStageResult('1-5',true);
+    state.addItem('wp_sword_n',2);
+    get('textBattleScreen').active=false;
+    get('resultScreen').active=true;
+    battle.autoPlay.finish(battle.engine.stage,{cleared:true,items:['wp_sword_n']});
+    assert.equal(get('tbAutoMode').value,'off');
+    assert.equal(equip.mock.callCount(),Number(enabled));
+    assert.equal(sell.mock.callCount(),0);
+  }
 });
 
 test('tactics use different healing thresholds and conserve MP',()=>{

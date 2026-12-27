@@ -210,9 +210,15 @@ export function installAutoPlay(battle) {
       }
       if (recovery?.action==='train' || recovery?.action==='repeat') id='resultRetryBtn';
       if (recovery?.action==='return' && next?.id!==recovery.goal) return stop();
-      if (id && active(results)) {
+      // Forward stops at the chapter boundary. Still equip earned gear, never
+      // extend auto-selling to a result that has no continuation.
+      const chapterEnd = !id && select.value==='forward' && fields.equip.checked &&
+        stage.boss && ordinary(stage) && !stage.hunt && cleared && result.cleared &&
+        !result.retreated && !result.world2?.event && /^ch\d+$/.test(battle.engine?.chapter?.id) &&
+        battle.engine.chapter.stages.filter(s=>!s.branch).at(-1)?.id===stage.id;
+      if ((id || chapterEnd) && active(results)) {
         try {
-          handleGear(tally,result,startSeq,fields.equip.checked,fields.sell.checked);
+          handleGear(tally,result,startSeq,fields.equip.checked,!!id && fields.sell.checked);
         } catch (error) {
           stop();
           report.textContent=summary(tally)+'\n装備処理を中断しました。所持品を確認してください。';

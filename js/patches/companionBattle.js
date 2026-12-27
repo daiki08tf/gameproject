@@ -48,6 +48,7 @@ function battleCompanionFrom(c, slot, synergy = {}, homeMult = 1) {
     // 倒した個体が持っていた特性（Elite Affix / Rare行動由来）はinstanceに
     // 保存され、種族特性と並んで戦闘でも効く — 「戦った個体が仲間になる」。
     nature:c.instance.nature,traits:[...(c.species.traits||[]),...(c.instance.inheritedTraits||[])],level:c.instance.level||1,
+    generation: c.instance.generation || 0,
     bondLevel,signatureId:bondSignatureSkillFor({id:c.id,speciesId:c.species.id,species:c.species})?.id||null,
     hp,maxHp:hp,mp:c.stats.mp,maxMp:c.stats.mp,
     atk:Math.max(1,Math.round(c.stats.atk*mult('atkMult'))),
@@ -127,7 +128,21 @@ BattleEngine.prototype.issueCompanionOrder=function issueCompanionOrder(orderId)
 };
 
 function chooseTarget(engine,companion,skill=null){const alive=engine.aliveEnemies;if(!alive.length)return null;if(engine._focusTargetId){const marked=alive.find(e=>e.id===engine._focusTargetId);if(marked)return marked;}if(skill?.preferLowHp)return[...alive].sort((a,b)=>(a.hp/a.maxHp)-(b.hp/b.maxHp))[0];const nature=COMPANION_NATURES[companion.nature]||COMPANION_NATURES.balanced;if(nature.ai==='aggressive')return[...alive].sort((a,b)=>(a.hp/a.maxHp)-(b.hp/b.maxHp))[0];if(nature.ai==='defensive')return[...alive].sort((a,b)=>b.atk-a.atk)[0];return alive[Math.floor(Math.random()*alive.length)];}
-function companionDamage(companion,target,skill=null,engine=null){const nature=COMPANION_NATURES[companion.nature]||COMPANION_NATURES.balanced;let stat=skill?.stat==='mag'?companion.mag:companion.atk;if(!skill&&nature.ai==='support'&&companion.mag>companion.atk)stat=companion.mag*.9;let power=stat*(skill?.power||1);const lowHp=traitEffect(companion,'lowHpDamage');if(lowHp&&target.hp/Math.max(1,target.maxHp)<=(lowHp.threshold??.5))power*=1+lowHp.power;if(skill?.bonusVsDebuff&&target._companionAtkDebuffTurns>0)power*=skill.bonusVsDebuff;if(skill?.allyDownBonus&&engine&&(engine.companions||[]).some(c=>c!==companion&&(c.down||c.hp<=0)))power*=skill.allyDownBonus;if(companion._comboPending)power*=companion._comboPending.mult;if(engine?._chargeBoost)power*=engine._chargeBoost;const raw=Math.max(1,power*(.90+Math.random()*.20));const mitigation=defMitigationPct(target.def||0);return Math.max(1,Math.round(raw*(1-mitigation)));}
+// In later story fights weapons compound while companion growth is linear.
+// Trained allies gain a bounded contribution. Breeding adds one non-stacking bonus.
+export function storyCompanionPower(c,engine) {
+  const stage=engine?.stage;
+  if(!stage || !/^ch\d+$/.test(engine.chapter?.id) || !/^\d+-\d+$/.test(stage.id) ||
+     stage.branch || stage.hunt || stage.cursed || stage.isRift || stage.isAbyss ||
+     stage.bounty || stage.sideLocation || stage.arenaTraining ||
+     stage.settlementDefenseIncidentId || engine.worldTier?.rank>0) return 1;
+  const ch=Number(engine.chapter.id.slice(2));
+  if(ch<=20)return 1;
+  const training=Math.min(1,Math.max(0,(c.level||1)-1)/Math.max(1,(stage.recLevel||1)*0.65));
+  const growth=Math.min(6,Math.pow((ch-20)/28,2)*6);
+  return 1+training*(growth+(c.generation>0 ? 1.5*growth : 0));
+}
+function companionDamage(companion,target,skill=null,engine=null){const nature=COMPANION_NATURES[companion.nature]||COMPANION_NATURES.balanced;let stat=skill?.stat==='mag'?companion.mag:companion.atk;if(!skill&&nature.ai==='support'&&companion.mag>companion.atk)stat=companion.mag*.9;let power=stat*(skill?.power||1)*storyCompanionPower(companion,engine);const lowHp=traitEffect(companion,'lowHpDamage');if(lowHp&&target.hp/Math.max(1,target.maxHp)<=(lowHp.threshold??.5))power*=1+lowHp.power;if(skill?.bonusVsDebuff&&target._companionAtkDebuffTurns>0)power*=skill.bonusVsDebuff;if(skill?.allyDownBonus&&engine&&(engine.companions||[]).some(c=>c!==companion&&(c.down||c.hp<=0)))power*=skill.allyDownBonus;if(companion._comboPending)power*=companion._comboPending.mult;if(engine?._chargeBoost)power*=engine._chargeBoost;const raw=Math.max(1,power*(.90+Math.random()*.20));const mitigation=defMitigationPct(target.def||0);return Math.max(1,Math.round(raw*(1-mitigation)));}
 function companionNatureDamageMult(companion){const ai=(COMPANION_NATURES[companion?.nature]||COMPANION_NATURES.balanced).ai||'balanced';return BOSS_COMPANION_COMBAT.NATURE_DAMAGE_MULT[ai]||1;}
 function enemyDamageToCompanion(enemy,companion,mult=1){let raw=Math.max(1,enemy.atk*mult*(.92+Math.random()*.16));const physicalMitigation=traitEffect(companion,'physicalMitigation');if(physicalMitigation)raw*=1-physicalMitigation.power;const mitigation=defMitigationPct(companion.def||0);return Math.max(1,Math.round(raw*(1-mitigation)));}
 function bossDamageToCompanion(enemy,companion,mult=1,{floorPct=0,capPct=1}={}){
@@ -207,8 +222,14 @@ this._activeOrder=null;this._focusTargetId=null;this._protectTargetId=null;this.
 const originalGrantKillRewards=BattleEngine.prototype._grantKillRewards;
 BattleEngine.prototype._grantKillRewards=function patchedGrantKillRewards(enemy){const result=originalGrantKillRewards.call(this,enemy);if(result&&(enemy.xp||0)>0&&state.gainPartyCompanionExp){const gained=Math.round(enemy.xp*.75);if(gained>0){const awards=state.gainPartyCompanionExp(gained);result.companionExpAwards=awards;result.companionExp=awards[0]?.gained||0;result.companionLeveledUp=awards.some(x=>x.leveledUp);}}return result;};
 function ensureCompanionHud(screen){if(!screen||!screen.engine)return null;ensureCompanionBattle(screen.engine);let el=document.getElementById('tbCompanionHud');if(!screen.engine.companions?.length){if(el)el.remove();return null;}if(!el){el=document.createElement('div');el.id='tbCompanionHud';el.className='forge-card-sub';el.style.padding='5px 10px';el.style.margin='4px 8px';document.querySelector('#textBattleScreen .tb-hud')?.appendChild(el);}return el;}
+function companionHudLabel(c,engine) {
+  const name=String(c.name).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const mult=storyCompanionPower(c,engine);
+  const bonus=mult>=1.005 ? `　${c.generation>0?'配合':'育成'}威力×${mult.toFixed(2)}` : '';
+  return `${name} Lv.${c.level}${bonus}`;
+}
 const originalRender=TextBattleScreen.prototype._render;
-TextBattleScreen.prototype._render=function patchedCompanionRender(){originalRender.call(this);const el=ensureCompanionHud(this);if(!el)return;const synergy=this.engine.companionSynergies?.length?`<div>シナジー: ${this.engine.companionSynergies.map(s=>s.name).join(' / ')}</div>`:'';el.innerHTML=synergy+this.engine.companions.map((c)=>{const down=c.down||c.hp<=0;return `<div style="opacity:${down?.55:1}">【${companionFormationLabel(c.slot)}】${c.name} Lv.${c.level}　HP ${Math.max(0,c.hp)}/${c.maxHp}　MP ${Math.max(0,c.mp)}/${c.maxMp}${c._homeDenlord?'　【領域】':''}${down?'　【戦闘不能】':''}</div>`;}).join('');
+TextBattleScreen.prototype._render=function patchedCompanionRender(){originalRender.call(this);const el=ensureCompanionHud(this);if(!el)return;const synergy=this.engine.companionSynergies?.length?`<div>シナジー: ${this.engine.companionSynergies.map(s=>s.name).join(' / ')}</div>`:'';el.innerHTML=synergy+this.engine.companions.map((c)=>{const down=c.down||c.hp<=0;return `<div style="opacity:${down?.55:1}">【${companionFormationLabel(c.slot)}】${companionHudLabel(c,this.engine)}　HP ${Math.max(0,c.hp)}/${c.maxHp}　MP ${Math.max(0,c.mp)}/${c.maxMp}${c._homeDenlord?'　【領域】':''}${down?'　【戦闘不能】':''}</div>`;}).join('');
   // 号令ボタン: 1戦闘に各1回。使用済みは無効化し、発行したら即再描画。
   // Session 7 — 絆Lv不足の号令は鍵付きで表示し、解放条件を教える。
   const engine=this.engine,used=engine._ordersUsed||{},maxBond=maxPartyBond(engine);
