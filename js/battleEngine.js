@@ -2486,8 +2486,11 @@ export class BattleEngine {
           const res = state.recordStageResult(this.stage.id, true);
           firstClear = res.wasFirstClear;
           if (firstClear && this.stage.firstClear && this.stage.firstClear.itemId) {
-            state.addItem(this.stage.firstClear.itemId, 1);
-            bonusItem = this.stage.firstClear.itemId;
+            const rewardId=this.stage.firstClear.itemId;
+            const seq=state.data.nextInstanceSeq;
+            state.addItem(rewardId, 1);
+            const instanceId=rewardId+'#'+seq;
+            bonusItem=state.data.nextInstanceSeq>seq && state.data.inventory[instanceId] ? instanceId : rewardId;
           }
         }
       } else if (!retreated) {

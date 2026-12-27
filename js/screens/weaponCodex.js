@@ -1,7 +1,8 @@
 import { state } from '../state.js';
 import { Audio_ } from '../audio.js';
 import { RARITY } from '../data/equipment.js';
-import { WEAPON_CODEX_ITEMS, BOSS_WEAPON_ITEMS, WEAPON_SERIES } from '../data/weapons.js';
+import { CHAPTERS } from '../data/stages.js';
+import { weaponDropPoolForStage, bossWeaponForChapter, WEAPON_CODEX_ITEMS, BOSS_WEAPON_ITEMS, WEAPON_SERIES } from '../data/weapons.js';
 
 const TYPE_LABELS = {
   sword: '剣', axe: '斧', staff: '杖', bow: '弓',
@@ -57,7 +58,7 @@ export function renderWeaponCodex() {
 
   const header = document.createElement('p');
   header.className = 'hint';
-  header.textContent = `${TYPE_LABELS[weaponCodexActiveTab]} ${seenCount} / ${items.length}`;
+  header.textContent = `${TYPE_LABELS[weaponCodexActiveTab]} ${seenCount} / ${items.length}　周回候補は武器抽選時の割合が高い順（最大3件）`;
   content.appendChild(header);
 
   const order = { normal: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
@@ -72,6 +73,41 @@ function renderBossTab(content) {
   header.textContent = `Boss固有武器 ${seenCount} / ${BOSS_WEAPON_ITEMS.length}（各章のボスから低確率でドロップ）`;
   content.appendChild(header);
   for (const w of BOSS_WEAPON_ITEMS) content.appendChild(renderWeaponCard(w));
+}
+
+// Rank main-story stages by the weapon's share of the actual weapon roll.
+// This is conditional on a weapon roll, not a per-kill drop probability.
+let sourceIndex;
+export function weaponSources(id, cleared=stageId=>state.isStageCleared(stageId)){
+  if(!sourceIndex){
+    sourceIndex=new Map();
+    for(const chapter of CHAPTERS){
+      if(!/^ch\d+$/.test(chapter.id)) continue;
+      const boss= bossWeaponForChapter(chapter.id);
+      for(const stage of chapter.stages){
+        if(stage.branch || !/^\d+-\d+$/.test(stage.id)) continue;
+        if(boss && stage.boss)sourceIndex.set(boss.id,[{stage:stage.id,boss:true}]);
+        const pool=weaponDropPoolForStage(stage);
+        const total=pool.reduce((sum,d)=>sum+d.weight,0);
+        for(const d of pool){
+          if(!(d.weight>0 && total>0)) continue;
+          if(!sourceIndex.has(d.itemId))sourceIndex.set(d.itemId,[]);
+          sourceIndex.get(d.itemId).push({stage:stage.id,share:d.weight/total});
+        }
+      }
+    }
+  }
+  const options=sourceIndex.get(id)||[];
+  const open=options.filter(x=>cleared(x.stage));
+  return [...(open.length?open:options)].sort((a,b)=>b.share-a.share).slice(0,3)
+    .map(x=>({...x,cleared:open.length>0}));
+}
+
+function farmHint(w){
+  const choices=weaponSources(w.id);
+  if(!choices.length)return '';
+  const label=choices[0].boss?'対象ボス':choices[0].cleared?'周回候補（クリア済み）':'入手候補（未クリア）';
+  return label+'　'+choices.map(x=>x.stage).join(' ／ ');
 }
 
 function acquisitionHint(w) {
@@ -91,7 +127,7 @@ function renderWeaponCard(w) {
         <div class="forge-card-name">？？？？？</div>
         <div>${RARITY[w.rarity].label}</div>
       </div>
-      <div class="forge-card-sub">未入手（一度でも拾うと詳細が表示されます）</div>
+      <div class="forge-card-sub">未入手（一度でも拾うと詳細が表示されます）<br>${farmHint(w)||acquisitionHint(w)}</div>
     `;
     return card;
   }
@@ -104,7 +140,7 @@ function renderWeaponCard(w) {
       <div>${RARITY[w.rarity].label}</div>
     </div>
     <div class="forge-card-sub">
-      ${implicitText}${implicitText ? '<br>' : ''}${effectsText}${effectsText ? '<br>' : ''}${acquisitionHint(w)}
+      ${implicitText}${implicitText ? '<br>' : ''}${effectsText}${effectsText ? '<br>' : ''}${acquisitionHint(w)}<br>${farmHint(w)}
     </div>
   `;
   return card;

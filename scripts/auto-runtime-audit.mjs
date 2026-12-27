@@ -26,6 +26,100 @@ const {session,handleGear}=await import('../js/screens/autoRewards.js');
 const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
+if(process.argv.includes('--gear')){
+  const {recentEquipmentIds,renderGearReview}=await import('../js/screens/equipment.js');
+  const {focusEnhancement,renderBlacksmith}=await import('../js/screens/blacksmith.js');
+  const {weaponSources}=await import('../js/screens/weaponCodex.js');
+  const {weaponDropPoolForStage,bossWeaponForChapter}=await import('../js/data/weapons.js');
+  const first=CHAPTERS[0].stages[0];
+  for(const c of CHAPTERS){
+    const w=bossWeaponForChapter(c.id);
+    if(w)assert.ok(weaponSources(w.id).some(x=>c.stages.some(s=>s.id===x.stage&&s.boss)));
+  }
+  for(const d of weaponDropPoolForStage(first)){
+    const list=weaponSources(d.itemId,id=>id===first.id);
+    assert.deepEqual(list.map(x=>x.stage),[first.id]);
+  }
+  state.data.gold=100000;state.data.weaponEssence=10000;
+  const base='wp_sword_n',start=state.data.nextInstanceSeq;
+  state.addItem(base,6);
+  const [target,a,b,c,locked,fav]=Array.from({length:6},(_,i)=>base+'#'+(start+i));
+  assert.deepEqual(recentEquipmentIds(2),[fav,locked]);
+  state.toggleItemLocked(locked);state.toggleItemFavorite(fav);
+  assert.deepEqual(state.enhanceMaterialCandidates(target).sort(),[a,b,c].sort());
+  const q=state.enhanceQuote(target,2);
+  assert.equal(q.copies,3);
+  assert.equal(q.gold,state.enhanceCost(0)+state.enhanceCost(1));
+  assert.equal(state.enhanceQuote(target,11),null);
+  assert.equal(state.enhanceQuote(base+'#999999',1),null);
+  for(const ids of [[a,a,c],[a,b,locked],[a,b,fav],[target,b,c],[a,b]]){
+    const before=JSON.stringify(state.data);
+    assert.equal(state.applyEnhancement(target,0,2,ids),false);
+    assert.equal(JSON.stringify(state.data),before);
+  }
+  const gold=state.data.gold;
+  state.data.gold=q.gold-1;
+  assert.equal(state.applyEnhancement(target,0,2,[a,b,c]),false);
+  state.data.gold=gold;
+  const oldEssence=state.data.weaponEssence;
+  state.data.weaponEssence=q.essence-1;
+  assert.equal(state.applyEnhancement(target,0,2),false);
+  assert.equal(state.data.gold,gold);
+  state.data.weaponEssence=oldEssence;
+  state.toggleItemLocked(b);
+  assert.equal(state.applyEnhancement(target,0,2,[a,b,c]),false);
+  assert.equal(state.data.gold,gold);
+  state.toggleItemLocked(b);
+  assert.ok(state.applyEnhancement(target,0,2,[a,b,c]));
+  assert.equal(state.data.gold,gold-q.gold);
+  for(const id of [a,b,c])assert.ok(!state.data.inventory[id]&&!state.data.weaponInstances[id]);
+  for(const id of [target,locked,fav])assert.equal(state.data.inventory[id],1);
+  assert.equal(state.applyEnhancement(target,0,2),false);
+  // Minimal select/checkbox behaviour for the linked UI, without browser layout.
+  function element(tag){
+    const children=[],listeners={};
+    return {...fakeEl(),tag,children,options:children,
+      append(...nodes){children.push(...nodes);},appendChild(node){children.push(node);},
+      replaceChildren(...nodes){children.splice(0,children.length,...nodes);},
+      addEventListener(type,fn){listeners[type]=fn;},fire(type){listeners[type]();},
+      get value(){return tag==='select'?(children.find(x=>x.selected)||children[0])?.value||'':this._value||'';},
+      set value(v){this._value=v;},
+    };
+  }
+  const walk=n=>[n,...(n.children||[]).flatMap(walk)];
+  document.createElement=element;
+  const host=element('div');
+  renderGearReview(host,[target,fav]);
+  const button=label=>walk(host).find(n=>n.tag==='button'&&n.textContent===label);
+  button('ロック').fire('click');assert.ok(state.isItemLocked(target));
+  button('武器に装備').fire('click');
+  assert.equal(state.data.equipped.weapon,target);
+  const content=element('div');
+  els.set('blacksmithContent',content);
+  focusEnhancement(target);renderBlacksmith();
+  const selectors=walk(content).filter(n=>n.tag==='select');
+  assert.equal(selectors[0].value,target);
+  assert.equal(selectors[1].options.length,8);
+  selectors[1].options[2].selected=true;selectors[1].fire('change');
+  const batch=state.enhanceQuote(target,3),essence=state.data.weaponEssence;
+  const pay=walk(content).find(n=>n.tag==='button'&&n.textContent.startsWith('欠片 '));
+  assert.ok(!pay.disabled);
+  pay.fire('click');
+  assert.equal(state.weaponEnhanceLevel(target),5);
+  assert.equal(state.data.weaponEssence,essence-batch.essence);
+  assert.equal(state.data.gold,gold-q.gold-batch.gold);
+  state.save();state.data=state._load();
+  assert.equal(state.weaponEnhanceLevel(target),5);
+  assert.ok(state.isItemLocked(target));
+  state.data=JSON.parse(initial);
+  state.data.gold=1000;state.data.equipped.weapon=null;state.data.inventory={[base]:3};
+  assert.equal(state.enhanceMaterialCandidates(base).length,2);
+  assert.ok(state.enhanceWeapon(base));
+  assert.equal(state.data.inventory[base],2);
+  assert.equal(state.enhanceWeapon(base),false);
+  console.log('Gear review, drop guide, material selection, batch forge and reload passed');
+  process.exit();
+}
 if(process.argv.includes('--careers')){
   const {CAREERS,allJobs,getJob}=await import('../js/data/jobsPhase8.js');
   const {renderJobs}=await import('../js/screens/jobs.js');

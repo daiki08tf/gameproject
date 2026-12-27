@@ -343,8 +343,93 @@ function appendFavLockButtons(row, itemId, compareId = null) {
   lockBtn.textContent = state.isItemLocked(itemId) ? 'ロック解除' : 'ロックする';
   lockBtn.addEventListener('click', () => { state.toggleItemLocked(itemId); Audio_.tap(); renderEquipment(); });
   wrap.append(detailBtn, favBtn, lockBtn);
+  if(getItem(itemId)?.slot==='weapon') wrap.appendChild(gearAction('鍛冶屋へ',()=>openForge(itemId)));
   row.appendChild(wrap);
 }
+
+// Independent of the slot filters so players can review auto-battle loot in pickup order.
+export function recentEquipmentIds(limit=20) {
+  const ids=new Set([...Object.values(state.data.equipped),...Object.keys(state.data.inventory)]);
+  const seq=id=>Number(id.slice(id.lastIndexOf('#')+1));
+  return [...ids].filter(id=>id && /#\d+$/.test(id) && state.equipmentInstance?.(id))
+    .sort((a,b)=>seq(b)-seq(a)).slice(0,limit);
+}
+
+function gearAction(label,fn){
+  const btn=document.createElement('button');
+  btn.className='inline-btn';
+  btn.textContent=label;
+  btn.style.minHeight='40px';
+  btn.addEventListener('click',()=>{Audio_.tap();fn();});
+  return btn;
+}
+
+function openForge(id){
+  document.dispatchEvent(new CustomEvent('bladevale:enhance',{detail:id}));
+}
+
+export function renderGearReview(host,ids,refresh=null){
+  const resultMode=!refresh;
+  const entries=[...new Set(ids)].filter(id=>getItem(id) &&
+    (state.data.inventory[id]>0 || Object.values(state.data.equipped).includes(id)));
+  if(!entries.length)return;
+  const review=document.createElement('details');
+  review.style.cssText='width:100%;box-sizing:border-box;margin-bottom:8px;border:1px solid #90764b;border-radius:10px;padding:0 12px;background:#161e29;color:#f4ead7;flex:none';
+  const summary=document.createElement('summary');
+  summary.style.cssText='padding:12px 0;cursor:pointer;font-weight:600;color:#eed199';
+  review.appendChild(summary);
+  const list=document.createElement('div');
+  review.appendChild(list);
+  host.appendChild(review);
+  function draw(){
+    list.replaceChildren();
+    let upgrades=0;
+    for(const id of entries){
+      const item=getItem(id);
+      const worn=Object.keys(state.data.equipped).find(k=>state.data.equipped[k]===id);
+      if(!worn && !(state.data.inventory[id]>0))continue;
+      const slots=item.slot==='accessory'?['accessory1','accessory2']:[item.slot];
+      const score=k=>state.data.equipped[k]?state.equipmentDecisionScore(state.data.equipped[k]):-Infinity;
+      const slot=worn||slots.sort((a,b)=>score(a)-score(b))[0];
+      const current=state.data.equipped[slot];
+      const cmp=state.compareEquipmentDecision(id,current);
+      const usable=state.canEquipItem(item);
+      const upgrade=!worn && usable && cmp?.kind==='upgrade';
+      if(upgrade)upgrades++;
+      const row=document.createElement('div');
+      row.style.cssText='border-top:1px solid #ffffff22;padding:10px 0;font-size:13px;overflow-wrap:anywhere;line-height:1.6';
+      const name=document.createElement('strong');
+      name.style.color=RARITY[item.rarity]?.color||'inherit';
+      name.textContent=displayName(id)+(id.includes('#')?' #'+id.split('#')[1]:'')+favoriteLockBadges(id);
+      const note=document.createElement('div');
+      const delta=Math.round(cmp?.strategicDelta||0);
+      const rating=upgrade?'更新候補':cmp?.kind==='build'?'特殊効果に注目':'比較';
+      note.textContent=worn?'装備中　'+SLOT_LABELS[slot]:!usable?'現在は装備不可':
+        !current?'空き枠　'+SLOT_LABELS[slot]:rating+'　'+SLOT_LABELS[slot]+'の評価差 '+(delta>0?'+':'')+delta;
+      const actions=document.createElement('div');
+      actions.className='equip-inline-actions';
+      actions.style.cssText='display:flex;gap:5px;flex-wrap:wrap;margin-top:5px';
+      const update=()=>{if(refresh)refresh();else draw();};
+      actions.append(gearAction('カード',()=>showItemCard(id,worn?null:current)),
+        gearAction(state.isItemLocked(id)?'ロック解除':'ロック',()=>{state.toggleItemLocked(id);update();}),
+        gearAction(state.isItemFavorite(id)?'お気に入り解除':'お気に入り',()=>{state.toggleItemFavorite(id);update();}));
+      if(!worn && usable && !(resultMode && state.abyssRun?.().active)){
+        for(const key of slots)actions.appendChild(gearAction(SLOT_LABELS[key]+'に装備',()=>{
+          if(state.data.inventory[id]>0 && state.canEquipItem(item) && state.equipItem(key,id))update();
+        }));
+      }
+      if(item.slot==='weapon' && !resultMode)actions.appendChild(gearAction('鍛冶屋へ',()=>openForge(id)));
+      row.append(name,note,actions);list.appendChild(row);
+    }
+    summary.textContent=(resultMode?'戦利品を比較':'最近入手した装備')+'　'+entries.length+'件 ／ 更新候補 '+upgrades+'件';
+  }
+  draw();
+  if(!resultMode){
+    review.open=recentOpen;
+    review.addEventListener('toggle',()=>{if(review.isConnected)recentOpen=review.open;});
+  }
+}
+let recentOpen=false;
 
 export function renderEquipment() {
   const doll = document.getElementById('paperdoll');
@@ -365,8 +450,11 @@ export function renderEquipment() {
   renderLootFilterRow();
   const picker = document.getElementById('equipPicker');
   picker.innerHTML = '';
+  renderGearReview(picker,recentEquipmentIds(),renderEquipment);
   if (!selectedSlot) {
-    picker.innerHTML = '<p class="hint">スロットをタップして装備を選択</p>';
+    const hint=document.createElement('div');
+    hint.innerHTML = '<p class="hint">スロットをタップして装備を選択</p>';
+    picker.appendChild(hint);
     return;
   }
 

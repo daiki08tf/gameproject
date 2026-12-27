@@ -87,14 +87,27 @@ state.enhanceMaterialCandidates = function enhanceMaterialCandidates(targetId) {
   return out;
 };
 
+// Quote one or more consecutive levels. No resource or inventory mutation here.
+state.enhanceQuote = function(id, steps=1) {
+  const level=this.weaponEnhanceLevel(id);
+  if (getItem(id)?.slot!=='weapon' ||
+      !(this.data.equipped.weapon===id || this.data.inventory[id]>0) ||
+      !Number.isInteger(steps) || steps<1 || level+steps>EQUIPMENT_LAYER.ENHANCE_MAX_LEVEL) return null;
+  let gold=0, essence=0, copies=0;
+  for(let i=level;i<level+steps;i++){
+    gold+=this.enhanceCost(i);
+    essence+=this.essenceCostForEnhance(i);
+    copies+=this.enhanceMaterialCount(i);
+  }
+  const affordable=this.data.gold>=gold;
+  return {level,steps,gold,essence,copies,affordable,
+    canPayEssence:affordable && this.data.weaponEssence>=essence};
+};
+
 state.canEnhanceWeapon = function canEnhanceWeapon(itemId, useEssence = false) {
-  const level = this.weaponEnhanceLevel(itemId);
-  if (level >= EQUIPMENT_LAYER.ENHANCE_MAX_LEVEL) return false;
-  const needed = this.enhanceMaterialCount(level);
-  const hasMaterial = useEssence
-    ? this.data.weaponEssence >= this.essenceCostForEnhance(level)
-    : this.enhanceMaterialCandidates(itemId).length >= needed;
-  return hasMaterial && this.data.gold >= this.enhanceCost(level);
+  const q=this.enhanceQuote(itemId);
+  return !!q && (useEssence ? q.canPayEssence :
+    q.affordable && this.enhanceMaterialCandidates(itemId).length>=q.copies);
 };
 
 function clearInstanceData(id) {
@@ -120,24 +133,34 @@ function consumeInventoryUnit(id) {
   return true;
 }
 
-state.enhanceWeapon = function enhanceWeapon(itemId, useEssence = false) {
-  if (!this.canEnhanceWeapon(itemId, useEssence)) return false;
-
-  const level = this.weaponEnhanceLevel(itemId);
-  this.data.gold -= this.enhanceCost(level);
-
-  if (useEssence) {
-    this.data.weaponEssence -= this.essenceCostForEnhance(level);
+// Revalidate the exact preview, including repeated IDs of legacy stacked weapons.
+state.applyEnhancement = function(id, expectedLevel, steps, materials=null) {
+  const q=this.enhanceQuote(id,steps);
+  if(!q?.affordable || q.level!==expectedLevel) return false;
+  if(materials===null){
+    if(!q.canPayEssence) return false;
+    this.data.weaponEssence-=q.essence;
   } else {
-    const needed = this.enhanceMaterialCount(level);
-    const materials = this.enhanceMaterialCandidates(itemId).slice(0, needed);
-    if (materials.length < needed) return false;
-    for (const id of materials) consumeInventoryUnit(id);
+    if(!Array.isArray(materials) || materials.length!==q.copies) return false;
+    const available=new Map();
+    for(const key of this.enhanceMaterialCandidates(id)) available.set(key,(available.get(key)||0)+1);
+    for(const key of materials){
+      if(!available.get(key)) return false;
+      available.set(key,available.get(key)-1);
+    }
+    for(const key of materials) consumeInventoryUnit(key);
   }
-
-  this.data.weaponEnhance[itemId] = level + 1;
+  this.data.gold-=q.gold;
+  this.data.weaponEnhance[id]=q.level+steps;
   this.save();
   return true;
+};
+
+state.enhanceWeapon = function enhanceWeapon(itemId, useEssence = false) {
+  const q=this.enhanceQuote(itemId);
+  if(!q) return false;
+  const materials=useEssence ? null : this.enhanceMaterialCandidates(itemId).slice(0,q.copies);
+  return this.applyEnhancement(itemId,q.level,1,materials);
 };
 
 const originalSellItem = state.sellItem.bind(state);

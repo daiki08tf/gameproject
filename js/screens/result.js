@@ -1,3 +1,4 @@
+import { renderGearReview } from './equipment.js';
 import { state } from '../state.js';
 import { getItem, RARITY, rarityIndex } from '../data/equipment.js';
 import { describeAffix } from '../data/affixes.js';
@@ -119,6 +120,7 @@ export function renderResult(result) {
   const normalItems=Array.isArray(result.items)?result.items:[],rune2Drops=Array.isArray(result.rune2Drops)?result.rune2Drops:[];
   if(normalItems.length===0&&rune2Drops.length===0&&!result.world2?.event&&!result.loot3Chase&&!result.phase13)itemsEl.innerHTML='<span class="hint" style="opacity:.6;font-size:12px;">ドロップなし</span>';
   else{
+    renderGearReview(itemsEl,normalItems);
     for(const itemId of normalItems)appendDropChip(itemsEl,resolveDrop(itemId));
     for(const drop of rune2Drops){const rune=getRune2(drop.id);if(!rune)continue;const chip=document.createElement('div');chip.className='result-item-chip';chip.style.color='var(--accent)';chip.textContent=`RUNE ${rune.name} +${drop.amount}刻（${drop.owned}刻）`;itemsEl.appendChild(chip);}
   }

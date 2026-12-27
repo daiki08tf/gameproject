@@ -103,7 +103,7 @@ import { renderAbyssList, initAbyssTabs } from './screens/abyss.js';
 import { renderEquipment, autoEquipBest } from './screens/equipmentFusion.js';
 import { renderWeaponCodex, initWeaponCodexTabs } from './screens/weaponCodex.js';
 import { renderJobs } from './screens/jobs.js';
-import { renderBlacksmith, initBlacksmithTabs } from './screens/blacksmith.js';
+import { renderBlacksmith, initBlacksmithTabs, focusEnhancement } from './screens/blacksmith.js';
 import { renderRebirth, initRebirthTabs } from './screens/rebirthModern.js';
 import { renderSpellScreen, initSpellScreen } from './screens/spellScreen.js';
 import { renderResult } from './screens/result.js';
@@ -137,6 +137,13 @@ document.getElementById('titleStartBtn').addEventListener('click',startFromTitle
 if(window.__bladeValeStartQueued)queueMicrotask(startFromTitle);
 document.getElementById('goStageBtn').addEventListener('click',()=>{Audio_.tap();goChapterSelect();});document.getElementById('goEquipBtn').addEventListener('click',()=>{Audio_.tap();renderEquipment();showScreen('equipmentScreen');});document.getElementById('goStatusBtn').addEventListener('click',()=>{Audio_.tap();renderStatus();showScreen('statusScreen');});document.getElementById('statusBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});document.getElementById('goJobBtn').addEventListener('click',()=>{Audio_.tap();renderJobs();showScreen('jobsScreen');});document.getElementById('goBlacksmithBtn').addEventListener('click',()=>{Audio_.tap();renderBlacksmith();showScreen('blacksmithScreen');});document.getElementById('goRebirthBtn').addEventListener('click',()=>{Audio_.tap();renderRebirth();showScreen('rebirthScreen');});document.getElementById('goSpellBtn').addEventListener('click',()=>{Audio_.tap();renderSpellScreen();showScreen('spellScreen');});document.getElementById('goAbyssBtn').addEventListener('click',()=>{if(!state.isAbyssUnlocked())return;Audio_.tap();goAbyssList();});
 document.getElementById('chapterBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});document.getElementById('stageBackBtn').addEventListener('click',()=>{Audio_.tap();goChapterSelect();});document.getElementById('confirmBackBtn').addEventListener('click',()=>{Audio_.tap();cameFromAbyss?goAbyssList():goStageSelect(currentChapterIndex);});document.getElementById('confirmStartBtn').addEventListener('click',()=>{Audio_.tap();startBattle(pendingStage,getSelectedBlessingId());});document.getElementById('abyssBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});initAbyssTabs();
+document.addEventListener('bladevale:enhance',({detail:id})=>{
+  if(!document.getElementById('equipmentScreen').classList.contains('active'))return;
+  if(id!==state.data.equipped.weapon && !(state.data.inventory[id]>0))return;
+  focusEnhancement(id);
+  renderBlacksmith();
+  showScreen('blacksmithScreen');
+});
 document.getElementById('equipBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});document.getElementById('autoEquipBtn').addEventListener('click',()=>autoEquipBest());document.getElementById('weaponCodexBtn').addEventListener('click',()=>{Audio_.tap();renderWeaponCodex();showScreen('weaponCodexScreen');});document.getElementById('weaponCodexBackBtn').addEventListener('click',()=>{Audio_.tap();renderEquipment();showScreen('equipmentScreen');});initWeaponCodexTabs();
 document.getElementById('jobsBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});document.getElementById('blacksmithBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});initBlacksmithTabs();document.getElementById('rebirthBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});initRebirthTabs();document.getElementById('spellBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});initSpellScreen();
 document.getElementById('resultHomeBtn').addEventListener('click',()=>{Audio_.tap();goHome();});document.getElementById('resultEquipBtn').addEventListener('click',()=>{Audio_.tap();if(state.abyssRun?.().active)state.abyssRunEnd();renderEquipment();showScreen('equipmentScreen');});document.getElementById('resultRetryBtn').addEventListener('click',()=>{Audio_.tap();if(pendingStage?.isRift){goStageSelect('world3-branches');return;}if(lastStageId){if(pendingStage?.arenaTraining)arenaGoldSnapshot=state.data.gold;startBattle(pendingStage,getSelectedBlessingId());}});ensureNextStageButton();showScreen('titleScreen');

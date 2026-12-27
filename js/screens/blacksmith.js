@@ -1,6 +1,6 @@
 import { state } from '../state.js';
 import { getItem, RARITY, WEAPON_TYPES, WEAPON_MASTERY_THRESHOLD } from '../data/equipment.js';
-import { jobsByTier } from '../data/jobs.js';
+import { allJobs } from '../data/jobsPhase8.js';
 import { Audio_ } from '../audio.js';
 import { showToast } from '../patches/toastFeedback.js';
 import { EQUIPMENT_LAYER, AWAKENED_EQUIP_LAYER, EXTREME_AFFIX_LAYER, AWAKENED_ITEM_LAYER, WEAPON_CODEX_LAYER } from '../data/balance.js';
@@ -42,68 +42,151 @@ export function renderBlacksmith() {
 // ---------------------------------------------------------
 // 強化タブ
 // ---------------------------------------------------------
-function renderEnhanceTab(content) {
-  const candidates = new Set();
-  if (state.data.equipped.weapon) candidates.add(state.data.equipped.weapon);
-  for (const id in state.data.inventory) {
-    const item = getItem(id);
-    if (item && item.slot === 'weapon') candidates.add(id);
-  }
-  for (const id in state.data.weaponEnhance) candidates.add(id);
-
-  if (candidates.size === 0) {
-    content.innerHTML = '<p class="hint">武器を入手すると強化できるようになります</p>';
-    return;
-  }
-
-  for (const id of candidates) {
-    const item = getItem(id);
-    if (!item) continue;
-    const level = state.weaponEnhanceLevel(id);
-    const spare = state.data.inventory[id] || 0;
-    const cost = state.enhanceCost(level);
-    const need = state.enhanceMaterialCount(level);
-    const maxLevel = EQUIPMENT_LAYER.ENHANCE_MAX_LEVEL;
-    const maxed = level >= maxLevel;
-    const canDo = state.canEnhanceWeapon(id);
-    // Blade Vale 2.1：同じ武器の複数所持の代わりに「武器の欠片」（分解で得る汎用素材）でも強化できる
-    const essenceNeed = state.essenceCostForEnhance(level);
-    const canDoEssence = state.canEnhanceWeapon(id, true);
-
-    const card = document.createElement('div');
-    card.className = 'forge-card';
-    card.innerHTML = `
-      <div class="forge-card-top">
-        <div class="forge-card-name" style="color:${RARITY[item.rarity].color}">${item.name}</div>
-        <div>Lv.${level}/${maxLevel}</div>
-      </div>
-      <div class="forge-card-sub">強化ボーナス +${level * 5}%　／　素材(同じ武器)所持: ${spare}個 ／ 次の強化に必要: ${maxed ? '-' : `${need}個`}
-        ／ 武器の欠片所持: ${state.data.weaponEssence}個 ／ 欠片で必要: ${maxed ? '-' : `${essenceNeed}個`}</div>
-      <button class="forge-card-btn" data-mode="copy" ${maxed || !canDo ? 'disabled' : ''}>
-        ${maxed ? 'MAX' : `合成強化する（素材×${need} + Gold${cost}）`}
-      </button>
-      ${maxed ? '' : `<button class="forge-card-btn" data-mode="essence" ${canDoEssence ? '' : 'disabled'} style="margin-top:6px;">武器の欠片で強化する（欠片×${essenceNeed} + Gold${cost}）</button>`}
-    `;
-    card.querySelector('[data-mode="copy"]').addEventListener('click', () => {
-      if (state.enhanceWeapon(id)) { Audio_.pickup(); renderBlacksmith(); }
-    });
-    const essenceBtn = card.querySelector('[data-mode="essence"]');
-    if (essenceBtn) essenceBtn.addEventListener('click', () => {
-      if (state.enhanceWeapon(id, true)) { Audio_.pickup(); renderBlacksmith(); }
-    });
-    content.appendChild(card);
-
-    // 強化MAX後は、覚醒ポイントで「目覚めた装備」化できる（Phase 3）
-    if (maxed) content.appendChild(renderAwakenWeaponCard(id, item));
-
-    // 強化＋目覚めの両方がMAXなら、最後の仕上げとして極Affixに挑める（Phase 5）
-    if (maxed && state.weaponAwakenedRank(id) >= EXTREME_AFFIX_LAYER.REQUIRE_AWAKENED_RANK) {
-      content.appendChild(renderAffixCard(id, item));
-    }
-  }
+let focusWeapon=null;
+export function focusEnhancement(id) {
+  activeTab='enhance';
+  focusWeapon=id;
 }
 
-// 強化MAXの武器を「目覚めた装備」化するカード（Phase 3、覚醒ポイント消費）
+function forgeButton(text, action) {
+  const button=document.createElement('button');
+  button.className='forge-card-btn';
+  button.textContent=text;
+  button.addEventListener('click',action);
+  return button;
+}
+
+function weaponLabel(id) {
+  const inst=state.data.weaponInstances?.[id];
+  const serial=id.includes('#')?' #'+id.split('#')[1]:'';
+  return (inst?.displayName||getItem(id).name)+serial+'　+'+state.weaponEnhanceLevel(id);
+}
+
+function renderEnhanceTab(content) {
+  const equipped=state.data.equipped.weapon;
+  const ids=[...new Set([equipped,...Object.keys(state.data.inventory)])]
+    .filter(id=>id && (id===equipped || state.data.inventory[id]>0) && getItem(id)?.slot==='weapon');
+  if (!ids.length) {
+    content.textContent='武器を入手すると強化できるようになります';
+    return;
+  }
+  const max=EQUIPMENT_LAYER.ENHANCE_MAX_LEVEL;
+  const guide=document.createElement('div');
+  guide.className='forge-card';
+  const budget=document.createElement('strong');
+  budget.textContent='Gold '+state.data.gold+'　武器の欠片 '+state.data.weaponEssence;
+  const search=document.createElement('input');
+  search.type='search';
+  search.placeholder='武器名・個体番号で検索';
+  search.setAttribute('aria-label',search.placeholder);
+  const select=document.createElement('select');
+  select.setAttribute('aria-label','強化する武器');
+  for(const el of [search,select]){
+    el.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:10px;border-radius:8px;font-size:16px;background:#19222d;color:#fff;border:1px solid #66717e';
+  }
+  guide.append(budget,search,select);
+  const panel=document.createElement('div');
+  content.append(guide,panel);
+  const labels=ids.map(id=>({id,text:(id===equipped?'装備中　':'')+
+    (state.isItemFavorite(id)?'お気に入り　':'')+weaponLabel(id)}));
+  function list(preferred){
+    select.replaceChildren();
+    const term=search.value.trim().toLowerCase();
+    for(const {id,text} of labels){
+      if(!text.toLowerCase().includes(term))continue;
+      const option=document.createElement('option');
+      option.value=id;option.textContent=text;
+      select.appendChild(option);
+      if(id===preferred)option.selected=true;
+    }
+    select.disabled=!select.options.length;
+    show(select.value);
+  }
+  function show(id){
+    panel.replaceChildren();
+    if(!id){panel.textContent='該当する武器がありません';return;}
+    const item=getItem(id),level=state.weaponEnhanceLevel(id);
+    const card=document.createElement('div');
+    card.className='forge-card';
+    panel.appendChild(card);
+    function line(parent,text){
+      const p=document.createElement('p');p.className='forge-card-sub';p.textContent=text;
+      parent.appendChild(p);return p;
+    }
+    const title=document.createElement('strong');
+    title.style.color=RARITY[item.rarity].color;title.textContent=weaponLabel(id);
+    card.appendChild(title);
+    const bonus=n=>Math.round(n*EQUIPMENT_LAYER.ENHANCE_BONUS_PER_LEVEL*100);
+    if(level>=max){
+      line(card,'強化上限　+'+bonus(level)+'%');
+      panel.appendChild(renderAwakenWeaponCard(id,item));
+      if(state.weaponAwakenedRank(id)>=EXTREME_AFFIX_LAYER.REQUIRE_AWAKENED_RANK)
+        panel.appendChild(renderAffixCard(id,item));
+      return;
+    }
+    const available=state.enhanceMaterialCandidates(id);
+    const quote=state.enhanceQuote(id);
+    const cost=quote.gold;
+    line(card,`次の強化　+${bonus(level)}% → +${bonus(level+1)}%　Gold${cost}`);
+    line(card,`合成に使える同名武器 ${available.length}本 ／ 必要 ${quote.copies}本　または欠片 ${quote.essence}個`);
+    const steps=document.createElement('select');
+    steps.style.cssText=select.style.cssText;
+    steps.setAttribute('aria-label','強化後のレベル');
+    for(let n=1;n<=max-level;n++){
+      const option=document.createElement('option');
+      option.value=String(n);option.textContent='+'+level+' → +'+(level+n)+'　強化後 +'+bonus(level+n)+'%';
+      steps.appendChild(option);
+    }
+    const preview=document.createElement('div');
+    card.append(steps,preview);
+    function plan(){
+      preview.replaceChildren();
+      const n=Number(steps.value),q=state.enhanceQuote(id,n);
+      if(!q || q.level!==level){renderBlacksmith();return;}
+      const missing=(amount,stock)=>amount>stock?'（あと'+(amount-stock)+'）':'';
+      line(preview,'合計 Gold '+q.gold+missing(q.gold,state.data.gold)+'　欠片 '+q.essence+missing(q.essence,state.data.weaponEssence));
+      function apply(materials){
+        if(state.applyEnhancement(id,level,n,materials)){
+          Audio_.pickup();showToast(item.name+' を +'+(level+n)+' に強化しました');
+        }else showToast('所持品が変わりました。もう一度確認してください');
+        focusWeapon=id;renderBlacksmith();
+      }
+      const essence=forgeButton('欠片 '+q.essence+'個 ＋ Gold '+q.gold+' で強化',()=>apply(null));
+      essence.disabled=!q.canPayEssence;
+      preview.appendChild(essence);
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      summary.style.cssText='padding:14px 0;cursor:pointer';
+      summary.textContent='同名武器で合成　'+available.length+'本中 '+q.copies+'本を選択';
+      details.appendChild(summary);preview.appendChild(details);
+      line(details,'選んだ武器は消滅します。ロック・お気に入り・対象の1本は除外済みです。');
+      const boxes=[];
+      const commit=forgeButton('',()=>apply(boxes.filter(b=>b.checked).map(b=>b.value)));
+      function count(){
+        const total=boxes.filter(b=>b.checked).length;
+        commit.textContent=total+'/'+q.copies+'本を消費 ＋ Gold '+q.gold+' で合成';
+        commit.disabled=!q.affordable || total!==q.copies;
+      }
+      for(const key of available){
+        const label=document.createElement('label'),box=document.createElement('input');
+        box.type='checkbox';box.value=key;box.addEventListener('change',count);
+        boxes.push(box);
+        const inst=state.data.weaponInstances?.[key];
+        const affixes=state.equipmentDecisionProfile?.(key)?.presentation?.affixes||[];
+        const info=[weaponLabel(key),inst?.itemPower?'IP '+inst.itemPower:'',inst?.legendaryEffectId?'伝説効果':'',
+          ...affixes.map(a=>(a.greater?'★':'')+a.name)].filter(Boolean).join(' ・ ');
+        label.style.cssText='display:block;padding:10px 0;overflow-wrap:anywhere';
+        label.append(box,document.createTextNode(' '+info));details.appendChild(label);
+      }
+      details.appendChild(commit);count();
+    }
+    steps.addEventListener('change',plan);plan();
+  }
+  search.addEventListener('input',()=>list(select.value));
+  select.addEventListener('change',()=>show(select.value));
+  list(focusWeapon||equipped);
+  focusWeapon=null;
+}
+
 function renderAwakenWeaponCard(id, item) {
   const rank = state.weaponAwakenedRank(id);
   const maxed = rank >= AWAKENED_EQUIP_LAYER.MAX_RANK;
@@ -125,7 +208,7 @@ function renderAwakenWeaponCard(id, item) {
     </button>
   `;
   card.querySelector('button').addEventListener('click', () => {
-    if (state.awakenWeapon(id)) { Audio_.jobMastered(); showToast(`${item.name} が目覚めた！`); renderBlacksmith(); }
+    if (state.awakenWeapon(id)) { Audio_.jobMastered(); showToast(`${item.name} が目覚めた！`); focusWeapon=id; renderBlacksmith(); }
   });
   return card;
 }
@@ -149,7 +232,7 @@ function renderAffixCard(id, item) {
     </button>
   `;
   card.querySelector('button').addEventListener('click', () => {
-    if (state.rollAffix(id)) { Audio_.jobMastered(); showToast(`${item.name} に極Affixを付与した！`); renderBlacksmith(); }
+    if (state.rollAffix(id)) { Audio_.jobMastered(); showToast(`${item.name} に極Affixを付与した！`); focusWeapon=id; renderBlacksmith(); }
   });
   return card;
 }
@@ -169,8 +252,8 @@ function renderMasteryTab(content) {
   content.appendChild(hint);
 
   const jobsByWeapon = {};
-  for (const job of jobsByTier('basic')) {
-    (jobsByWeapon[job.weapon] = jobsByWeapon[job.weapon] || []).push(job.name);
+  for (const job of allJobs()) {
+    for(const type of job.weapons||[job.weapon]) (jobsByWeapon[type] ||= []).push(job.name);
   }
 
   for (const typeId in WEAPON_TYPES) {

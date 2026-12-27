@@ -12,3 +12,8 @@ test('career paths, battle effects, legacy saves and settlement trades work at s
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--careers'],{encoding:'utf8',timeout:30000}),/Careers: 19 playable/);
 });
+
+test('gear review, farming hints and blacksmith preserve item identity and costs',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--gear'],{encoding:'utf8',timeout:30000}),/batch forge and reload passed/);
+});
