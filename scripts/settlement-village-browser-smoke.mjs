@@ -12,14 +12,17 @@ const viewports=[{width:390,height:844},{width:375,height:667},{width:1280,heigh
 async function openVillage(page){
   await page.locator('#homeScreen.active .home-shortcuts button').filter({hasText:'拠点'}).click();
   await page.locator('#settlementScreen.active [data-settlement-village]').waitFor();
+  await closePopups(page);
   await page.locator('button[data-settlement-tab="base"]').click();
   await page.locator('[data-village-plot="hall"]').waitFor();
 }
 async function closePopups(page){
   for(let i=0;i<20;i++){
-    const popup=page.locator('#settlementEvolutionClose,#settlementResidentClose').first();
-    if(!await popup.count())return;
-    await popup.click();
+    const evolution=page.locator('#settlementEvolutionClose');
+    const resident=page.locator('#settlementResidentClose');
+    if(await evolution.isVisible())await evolution.click();
+    else if(await resident.isVisible())await resident.click();
+    else return;
   }
   assert.fail('evolution or resident dialogs did not settle');
 }
