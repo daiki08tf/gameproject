@@ -12,7 +12,7 @@ const viewports=[{width:390,height:844},{width:375,height:667},{width:1280,heigh
 async function openVillage(page){
   await page.locator('#homeScreen.active .home-shortcuts button').filter({hasText:'拠点'}).click();
   await page.locator('#settlementScreen.active [data-settlement-village]').waitFor();
-  await page.locator('[data-settlement-tab="base"]').click();
+  await page.locator('button[data-settlement-tab="base"]').click();
   await page.locator('[data-village-plot="hall"]').waitFor();
 }
 async function closePopups(page){
@@ -70,13 +70,13 @@ try{
         await page.locator('[data-village-plot="hall"]').click();
         assert.equal(await page.locator('.settlement-upgrade[data-building="hall"]').count(),1);
         assert.equal(await page.evaluate(async()=>{const {state}=await import('/js/state.js');return state.settlementLevel('hall');}),before);
-        await page.locator('[data-settlement-tab="base"]').click();
+        await page.locator('button[data-settlement-tab="base"]').click();
         await page.locator('[data-village-plot="tavern"]').click();
         await page.locator('#settlementContent[data-settlement-tab="life"] [data-settlement-tavern]').waitFor();
-        await page.locator('[data-settlement-tab="base"]').click();
+        await page.locator('button[data-settlement-tab="base"]').click();
         await page.locator('[data-village-plot="expedition"]').click();
         await page.locator('#settlementContent[data-settlement-tab="expedition"] [data-settlement-expeditions] details[open]').waitFor();
-        await page.locator('[data-settlement-tab="base"]').click();
+        await page.locator('button[data-settlement-tab="base"]').click();
         await page.locator('[data-village-plot="production"]').click();
         await page.locator('#settlementProductionScreen.active').waitFor();
         await page.locator('#settlementProductionBackBtn').click();
