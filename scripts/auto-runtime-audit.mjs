@@ -121,8 +121,27 @@ if(process.argv.includes('--ranch')){
   assert.ok(state.setRanchTrainee(0,trainee));
   assert.equal(state.setRanchTrainee(1,trainee),false);
   assert.equal(state.setRanchTrainee(1,state.activeCompanionId()),false);
-  const awards=state.gainPartyCompanionExp(400);
-  assert.equal(awards.find(a=>a.id===trainee).gained,Math.floor(awards[0].gained/4));
+  // Individual EXP traits are applied after distributing the common award.
+  const gain=state.gainCompanionExp;
+  const base=new Map();
+  state.gainCompanionExp=function(amount,id){
+    base.set(id,amount);
+    return gain.call(this,amount,id);
+  };
+  try{
+    for(const bonusOnReserve of [false,true]){
+      const active=state.activeCompanionId();
+      state.data.companionInstances[active].rareTrait=bonusOnReserve?null:'learner';
+      state.data.companionInstances[trainee].rareTrait=bonusOnReserve?'learner':null;
+      base.clear();
+      const awards=state.gainPartyCompanionExp(400);
+      const share=Math.floor(base.get(active)*.25);
+      assert.ok(share>0);
+      assert.equal(base.get(trainee),share);
+      assert.equal(awards.find(a=>a.id===trainee).gained,Math.round(share*(bonusOnReserve?1.08:1)));
+      assert.equal(awards.find(a=>a.id===active).gained,Math.round(base.get(active)*(bonusOnReserve?1:1.08)));
+    }
+  }finally{state.gainCompanionExp=gain;}
   state.save();state.data=state._load();
   assert.equal(state.ranchTrainees()[0],trainee);
   assert.equal(state.getCompanion(parents.get('lunar_kirin')).instance.generation,3);

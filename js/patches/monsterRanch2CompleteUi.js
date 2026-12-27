@@ -25,7 +25,7 @@ function mountTrainees(panel){
   heading.textContent='訓練場 ・ 控え育成　'+ids.filter(Boolean).length+' / '+ids.length;
   const hint=document.createElement('p');
   hint.className='forge-card-sub';
-  hint.textContent='訓練場Lv.1・3・5で各1枠解放。出撃中の仲間が得るEXPの25%を追加で獲得。編成中は控え分を休止します。';
+  hint.textContent='訓練場Lv.1・3・5で各1枠解放。仲間の共通EXPの25%を追加で獲得。早熟などの個体補正はその後に適用。編成中は控え分を休止します。';
   block.append(heading,hint);
   ids.forEach((current,i)=>{
     const select=document.createElement('select');
