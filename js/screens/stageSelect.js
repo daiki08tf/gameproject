@@ -2,6 +2,7 @@ import { CHAPTERS, trailView, finalStageOf } from '../data/stages.js';
 import { getItem, RARITY } from '../data/equipment.js';
 import { regionalLootSources, regionalClearCandidates, regionalLootCount } from '../data/regionalLoot.js';
 import { renderRegionalRewardRows } from './regionalForge.js';
+import { renderRegionalCommissionBoard, regionalCommissionHint } from './regionalCommissionBoard.js';
 import { regionalCompanionRegion, REGIONAL_COMPANION_REGIONS, regionalTrailSpecies, REGIONAL_VARIANT } from '../data/regionalCompanions.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
@@ -173,6 +174,7 @@ export function renderStageSelect(chapterIndex, onPick) {
   if (screenEl && screenEl.dataset.chapterNum !== String(chapter.num)) screenEl.dataset.chapterNum = String(chapter.num);
   const list = document.getElementById('stageList');
   list.innerHTML = '';
+  if (/^ch\d+$/.test(chapter.id)) renderRegionalCommissionBoard(list,chapter.num);
   chapter.stages.forEach((stage, stageIndex) => {
     if (!isStageDiscovered(chapter, stage, stageIndex)) return;
     const cleared = state.isStageCleared(stage.id);
@@ -243,12 +245,14 @@ function renderTrailChoice(stage) {
   panel.append(title, hint);
   const lootHint = document.createElement('p');
   const companionHint = document.createElement('p');
+  const commissionHint = document.createElement('p');
   const paintLoot = () => {
     const species = trail.open && stage.hunt && trail.paths.some(p=>p.id===stage.trailChoice)
       ? regionalTrailSpecies(chapter.num,stage.trailChoice) : null;
     companionHint.textContent=species
       ? '地域勧誘：'+species.name+' 基礎'+Math.round(species.recruit.baseChance*100)+'% ／ 銀紋個体出現 '+Math.round(species.regionalTrail.variantChance*100)+'%'
       : '隠し道・秘境の勝利で地域限定の仲間を追加勧誘できます。';
+    commissionHint.textContent=regionalCommissionHint(chapter.num,species?stage.trailChoice:null);
     const candidates = regionalClearCandidates(chapter, stage, trail, {pathId: stage.hunt ? stage.trailChoice : null});
     lootHint.textContent = !state.isStageCleared(stage.id)
       ? '地域固有装備は本編クリア後の再戦で入手できます。'
@@ -287,7 +291,7 @@ function renderTrailChoice(stage) {
     paint();
     panel.appendChild(select);
   }
-  panel.append(lootHint,companionHint);
+  panel.append(lootHint,companionHint,commissionHint);
   const journal = document.createElement('details');
   const heading = document.createElement('summary');
   const found = trail.entries.filter(Boolean).length;

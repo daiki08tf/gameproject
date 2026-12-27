@@ -574,6 +574,191 @@ if(process.argv.includes('--regional-companions')){
   console.log('Regional companion checks passed: 48 chapters, 144 captures, 96 crosses, silver traits, retreat/capacity, legacy recruitment and reload');
   process.exit();
 }
+if(process.argv.includes('--regional-commissions')){
+  const {REGIONAL_COMMISSION_REGIONS}=await import('../js/data/regionalCommissions.js');
+  const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');
+  const {finalStageOf}=await import('../js/data/stages.js');
+  const {renderRegionalCommissionBoard,regionalCommissionHint}=await import('../js/screens/regionalCommissionBoard.js');
+  assert.equal(REGIONAL_COMMISSION_REGIONS.length,48);
+  const all=REGIONAL_COMMISSION_REGIONS.flatMap(r=>[...r.quests,...r.contracts,...r.events]);
+  assert.equal(all.length,624);
+  assert.equal(new Set(all.map(x=>x.title)).size,624);
+  const resources=()=>({gold:state.data.gold,manastone:state.data.manastone,essence:state.data.weaponEssence,materials:{...state.data.settlementMaterials}});
+  function delta(before,reward){
+    const after=resources();
+    for(const k of ['gold','manastone','essence'])assert.equal(after[k],before[k]+(reward[k]||0),k);
+    for(const k of ['wood','ore','hide','veilstone'])assert.equal(after.materials[k],before.materials[k]+(reward.materials?.[k]||0),k);
+  }
+  let seed=66,quests=0,contracts=0,events=0,battles=0;
+  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const fresh=()=>{
+    state.data=JSON.parse(initial);
+    state.data.gold=1000000;state.data.manastone=2000;state.data.weaponEssence=1000;
+    state.data.settlementMaterials={wood:1000,ore:1000,hide:1000,veilstone:1000};
+  };
+  function finish(e){
+    e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e10;
+    for(let i=0;i<400&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.advanceTurn(chooseCommand(e,null,'custom'));
+    }
+    assert.ok(e.finalResult?.cleared,e.stage.id);
+    battles++;return e.finalResult;
+  }
+  for(const region of REGIONAL_COMMISSION_REGIONS){
+    fresh();
+    const n=region.chapter,cid='ch'+n,ch=CHAPTERS.find(c=>c.id===cid),early=ch.stages[0],late=finalStageOf(ch);
+    const status=()=>state.regionalCommissionStatus(n);
+    const contract=id=>status().contracts.find(c=>c.id===id);
+    const event=id=>status().events.find(e=>e.id===id);
+    const before=JSON.stringify(state.data);
+    assert.equal(status().available,false);
+    assert.equal(state.regionalCommissionStatus(49),null);
+    assert.equal(state.acceptRegionalContract(n,'brook').ok,false);
+    assert.equal(state.claimRegionalQuest(n,'survey').ok,false);
+    assert.equal(state.resolveRegionalEvent(n,'brook','record').ok,false);
+    assert.equal(JSON.stringify(state.data),before,'status and invalid actions are read-only');
+    state.recordStageResult(early.id,true);
+    assert.equal(status().available,true);
+    assert.equal(contract('brook').unlocked,false);
+    // A v6.1–v6.5 region, with no new save root, becomes immediately eligible.
+    state.data.trailJournal={[cid]:{clues:3,marks:0,seen:0,last:0,lootMask:0,forgeMask:0,rewardMask:0}};
+    assert.equal(contract('brook').unlocked,true);
+    assert.equal(contract('sanctum').unlocked,false);
+    const run=(id,silver=false,stage=id==='sanctum'?late:early)=>{
+      const e=new BattleEngine(stage.id,null,{hunt:true,trailChoice:id});
+      const spawn=e._spawnTrailEnemy;
+      e._spawnTrailEnemy=function(type){return spawn.call(this,type,()=>silver?0:.999);};
+      return e;
+    };
+    if(n===1){
+      // A battle launched before acceptance cannot count even if it ends later.
+      const pre=run('brook');
+      assert.ok(state.acceptRegionalContract(n,'brook').ok);
+      const r=finish(pre);assert.equal(contract('brook').progress,0);
+      assert.ok(r.regionalCommissionMessages.some(x=>x.includes('探索イベント発見')));
+      assert.ok(!r.regionalCommissionMessages.some(x=>x.includes('討伐依頼')));
+      // An open contract is not advanced by defeat/retreat, even after the target was killed.
+      const abort=run('brook');abort.beginNextEncounter();abort.player.hp=abort.player.maxHp=abort.player.atk=abort.player.mag=1e10;
+      for(let i=0;i<10&&abort.aliveEnemies.length;i++)abort.advanceTurn(chooseCommand(abort,null,'custom'));
+      assert.equal(abort._regionalTrailDefeated,'brook');
+      abort._finishBattle(false,true);
+      assert.ok(!abort.finalResult.regionalCommissionMessages);
+      assert.equal(contract('brook').progress,0);
+      const stale=run('brook');
+      assert.ok(state.cancelRegionalContract(n,'brook').ok);
+      assert.ok(state.acceptRegionalContract(n,'brook').ok);
+      finish(stale);assert.equal(contract('brook').progress,0);
+      finish(run(''));assert.equal(contract('brook').progress,0);
+      finish(run('ridge'));assert.equal(contract('brook').progress,0);
+      const denied=new BattleEngine('2-1',null,{hunt:true,trailChoice:'brook'});
+      assert.ok(!denied.trailPath);
+      assert.ok(state.cancelRegionalContract(n,'brook').ok);
+    }
+    for(const id of ['brook','ridge','sanctum','silver']){
+      if(id==='sanctum'){
+        assert.equal(contract(id).unlocked,false);
+        state.recordStageResult(late.id,true);
+        assert.ok(contract(id).unlocked);
+      }
+      assert.ok(state.acceptRegionalContract(n,id).ok);
+      assert.equal(state.acceptRegionalContract(n,id).ok,false);
+      assert.equal(state.claimRegionalContract(n,id).ok,false);
+      const def=contract(id);
+      if(id==='silver'&&n===1){
+        finish(run('brook',false));assert.equal(contract(id).progress,0);
+      }
+      for(let i=1;i<=def.target;i++){
+        const route=id==='silver'?'brook':id;
+        const wasOpen=event(route).unlocked;
+        const e=run(route,id==='silver'),result=finish(e);
+        assert.ok(result.regionalCommissionMessages.some(x=>x.includes('討伐依頼')),id);
+        if(!wasOpen)assert.ok(result.regionalCommissionMessages.some(x=>x.includes('探索イベント発見')),id);
+        assert.equal(contract(id).progress,i,id);
+        assert.equal(contract(id).canClaim,i===def.target);
+        // Engine completion is idempotent; no second increment.
+        e._finishBattle(true,false);
+        assert.equal(contract(id).progress,i);
+        state.data=state._load();
+        assert.equal(contract(id).progress,i);
+        if(id!=='silver'&&!event(id).choice){
+          const e=event(id),choice=e.choices[(n+(id==='ridge'?1:0))%2];
+          assert.ok(e.unlocked);
+          assert.equal(state.resolveRegionalEvent(n,id,'bogus').ok,false);
+          const money=resources();
+          assert.ok(state.resolveRegionalEvent(n,id,choice.id).ok);delta(money,choice.reward);events++;
+          const paid=resources();
+          for(const c of e.choices)assert.equal(state.resolveRegionalEvent(n,id,c.id).ok,false);
+          assert.deepEqual(resources(),paid);
+          state.data=state._load();assert.equal(event(id).choice.id,choice.id);
+        }
+      }
+      assert.equal(state.cancelRegionalContract(n,id).ok,false,'earned reward must not be discarded');
+      let money=resources();
+      assert.ok(state.claimRegionalContract(n,id).ok);delta(money,def.reward);contracts++;
+      money=resources();
+      assert.equal(state.claimRegionalContract(n,id).ok,false);
+      assert.deepEqual(resources(),money);
+      assert.equal(contract(id).completed,1);
+      if(n===1&&id==='brook'){
+        assert.ok(state.acceptRegionalContract(n,id).ok);
+        for(let j=0;j<def.target;j++)finish(run(id));
+        money=resources();assert.ok(state.claimRegionalContract(n,id).ok);delta(money,def.reward);
+        assert.equal(contract(id).completed,2);
+      }
+    }
+    // Simulate historical collection records retained by an older version;
+    // no new capture/forge is needed to report a completed milestone.
+    const journal=state.data.trailJournal[cid];journal.lootMask=63;journal.forgeMask=7;journal.rewardMask=15;
+    const fauna=regionalCompanionRegion(n);
+    for(const species of [...fauna.wild,...fauna.hybrids])state.createCompanion(species.id);
+    assert.equal(status().quests.filter(q=>q.canClaim).length,6);
+    for(const q of status().quests){
+      const money=resources();
+      assert.ok(state.claimRegionalQuest(n,q.id).ok);delta(money,q.reward);quests++;
+      const paid=resources();
+      assert.equal(state.claimRegionalQuest(n,q.id).ok,false);assert.deepEqual(resources(),paid);
+    }
+    state.data=state._load();
+    assert.ok(status().quests.every(q=>q.claimed));assert.equal(status().values.events,3);
+    assert.ok(status().events.every(e=>e.choice));assert.equal(status().active,null);
+    assert.equal(state.data.trailJournal[cid].lootMask,63);
+    assert.equal(state.data.trailJournal[cid].forgeMask,7);
+    assert.equal(state.data.trailJournal[cid].rewardMask,15);
+    assert.equal(state.data.trailJournal[cid].marks,7);
+  }
+  assert.equal(quests,288);assert.equal(contracts,192);assert.equal(events,144);
+  // Exercise actual UI controls: legacy save with known routes, no new root.
+  fresh();state.recordStageResult('1-1',true);
+  state.data.trailJournal={ch1:{clues:3,marks:3,seen:7,last:0,lootMask:0,forgeMask:0,rewardMask:0}};
+  const built=[];
+  document.createElement=tag=>{
+    const el={...fakeEl(),tag,children:[],listeners:{},
+      append(...nodes){this.children.push(...nodes)},appendChild(node){this.children.push(node)},
+      replaceChildren(){this.children=[]},addEventListener(type,fn){this.listeners[type]=fn}};
+    built.push(el);return el;
+  };
+  const host=document.createElement('section');renderRegionalCommissionBoard(host,1);
+  const findButton=text=>built.filter(e=>e.tag==='button'&&e.textContent===text).at(-1);
+  const openTab=text=>built.filter(e=>e.tag==='button'&&e.textContent.startsWith(text)).at(-1).listeners.click();
+  const claim=findButton('報酬を受け取る');
+  const ready=built.find(e=>e.tag==='button'&&e.textContent==='報酬を受け取る'&&!e.disabled);
+  assert.ok(ready);ready.listeners.click();
+  assert.ok(state.regionalCommissionStatus(1).quests[0].claimed);
+  openTab('討伐依頼');
+  const accepts=built.filter(e=>e.tag==='button'&&e.textContent==='受注する'&&!e.disabled);
+  assert.ok(accepts.length>=2);accepts.at(-3)?.listeners.click();
+  if(!state.regionalCommissionStatus(1).active)accepts[0].listeners.click();
+  assert.ok(state.regionalCommissionStatus(1).active);
+  assert.match(regionalCommissionHint(1,state.regionalCommissionStatus(1).active.id),/今回の巡回で進行|銀紋個体|対象の隠し道/);
+  openTab('探索イベント');
+  const choice=findButton('痕跡を写して元の場所へ戻す');assert.ok(choice);choice.listeners.click();
+  assert.equal(state.regionalCommissionStatus(1).events[0].choice.id,'record');
+  assert.ok(built.some(e=>e.textContent.includes('選択済み：')));
+  assert.ok(claim);
+  console.log('Regional commission checks passed: 48 chapters, 288 quests, 192 contracts, 144 events, '+battles+' real clears, repeat/cancel/reload and UI');
+  process.exit();
+}
 if(process.argv.includes('--projects')){
   const {bindProjectPanel}=await import('../js/patches/settlementUi.js');
   const {renderResult}=await import('../js/screens/result.js');

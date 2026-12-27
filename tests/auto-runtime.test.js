@@ -47,3 +47,8 @@ test('regional companions preserve ordinary recruitment and support all 48 trail
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-companions'],{encoding:'utf8',timeout:90000}),/Regional companion checks passed: 48 chapters, 144 captures, 96 crosses/);
 });
+
+test('all 48 regional commission boards support historical quests, repeatable combat contracts and choice events',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-commissions'],{encoding:'utf8',timeout:120000}),/Regional commission checks passed: 48 chapters, 288 quests, 192 contracts, 144 events/);
+});

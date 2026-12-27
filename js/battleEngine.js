@@ -251,6 +251,7 @@ export class BattleEngine {
       const base = this.stage.waves.find(w => ENEMY_TYPES[w.type] && !ENEMY_TYPES[w.type].boss);
       if (path && base) {
         this.trailPath = path;
+        this._regionalContractTicket = state.regionalContractTicket?.(this.chapter.num);
         this.encounterQueue.unshift({ type:base.type, count:1, trail:path });
         this.totalToDefeat++;
       }
@@ -1772,6 +1773,7 @@ export class BattleEngine {
     if (this._regionalRematch && !enemy.boss) {
       if (enemy.trailPathId && enemy.trailPathId === this.trailPath?.id) {
         this._regionalTrailDefeated = enemy.trailPathId;
+        this._regionalTrailVariant = enemy.regionalVariant || null;
       } else if (enemy.rank === 'rare' || enemy.rareIdentity || enemy.roamerId) {
         this._regionalRare = true;
       } else if (enemy.elite || enemy.rank === 'elite' || enemy.genericElite) {
@@ -2546,6 +2548,7 @@ export class BattleEngine {
     let stageExp = 0;
     let stageGold = 0;
     let trailMessage = '';
+    let regionalCommissionMessages = [];
     try {
       if (cleared) {
         stageExp = Math.round(this.stage.rewards.exp * this._expMult());
@@ -2584,7 +2587,13 @@ export class BattleEngine {
             state.save();
           }
           firstClear = res.wasFirstClear;
-          if (trail && this._regionalRematch && !firstClear) this._grantRegionalClearLoot(trail);
+          if (trail && this._regionalRematch && !firstClear) {
+            this._grantRegionalClearLoot(trail);
+            if (this.trailPath && this._regionalTrailDefeated === this.trailPath.id && !retreated) {
+              regionalCommissionMessages = state.recordRegionalCommissionClear?.(this.chapter.num,
+                this._regionalTrailDefeated, this._regionalTrailVariant, this._regionalContractTicket, trail.marks) || [];
+            }
+          }
           if (firstClear && this.stage.firstClear && this.stage.firstClear.itemId) {
             const rewardId=this.stage.firstClear.itemId;
             const seq=state.data.nextInstanceSeq;
@@ -2607,6 +2616,7 @@ export class BattleEngine {
       goldGained: cleared ? this.runGold + stageGold : this.runGold,
       items, firstClear,
       ...(trailMessage ? { trailMessage } : {}),
+      ...(regionalCommissionMessages.length ? { regionalCommissionMessages } : {}),
     };
   }
 }
