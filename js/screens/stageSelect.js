@@ -3,6 +3,7 @@ import { getItem, RARITY } from '../data/equipment.js';
 import { regionalLootSources, regionalClearCandidates, regionalLootCount } from '../data/regionalLoot.js';
 import { renderRegionalRewardRows } from './regionalForge.js';
 import { renderRegionalCommissionBoard, regionalCommissionHint } from './regionalCommissionBoard.js';
+import { renderRegionalChallengeBoard, regionalChallengeRewardHint } from './regionalChallengeBoard.js';
 import { regionalCompanionRegion, REGIONAL_COMPANION_REGIONS, regionalTrailSpecies, REGIONAL_VARIANT } from '../data/regionalCompanions.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
@@ -174,7 +175,7 @@ export function renderStageSelect(chapterIndex, onPick) {
   if (screenEl && screenEl.dataset.chapterNum !== String(chapter.num)) screenEl.dataset.chapterNum = String(chapter.num);
   const list = document.getElementById('stageList');
   list.innerHTML = '';
-  if (/^ch\d+$/.test(chapter.id)) renderRegionalCommissionBoard(list,chapter.num);
+  if (/^ch\d+$/.test(chapter.id)){renderRegionalCommissionBoard(list,chapter.num);renderRegionalChallengeBoard(list,chapter,onPick);}
   chapter.stages.forEach((stage, stageIndex) => {
     if (!isStageDiscovered(chapter, stage, stageIndex)) return;
     const cleared = state.isStageCleared(stage.id);
@@ -388,7 +389,8 @@ export function renderStageConfirm(stage) {
   const rewardText = stage.bounty ? `討伐報酬: 経験値 ${stage.rewards.exp} / ゴールド ${stage.rewards.gold} / 初回討伐で固有の戦利品` : `クリア報酬: 経験値 ${stage.rewards.exp} / ゴールド ${stage.rewards.gold}${stage.firstClear ? '（初回クリアで装備入手）' : ''}`;
   document.getElementById('confirmStageRewards').textContent = rewardText;
   const modEl = document.getElementById('confirmModifiers');
-  if(stage.raid){const tags=(stage.raidDangerTags||[]).join(' / ');modEl.textContent=`RAID PREPARATION\n危険: ${tags}\nMechanic: ${stage.raidMechanic}\n攻略ヒント: ${stage.raidCounterHint}\n報酬: ${stage.raidRewardHint}`;modEl.style.whiteSpace='pre-line';modEl.classList.remove('hidden');}
+  if(stage.regionalChallenge){const d=stage.regionalChallenge;modEl.textContent=d.label+'\n'+d.lore+'\n攻略：'+d.profile.counterHint+'\n報酬：'+regionalChallengeRewardHint(d);modEl.style.whiteSpace='pre-line';modEl.classList.remove('hidden');}
+  else if(stage.raid){const tags=(stage.raidDangerTags||[]).join(' / ');modEl.textContent=`RAID PREPARATION\n危険: ${tags}\nMechanic: ${stage.raidMechanic}\n攻略ヒント: ${stage.raidCounterHint}\n報酬: ${stage.raidRewardHint}`;modEl.style.whiteSpace='pre-line';modEl.classList.remove('hidden');}
   else if(stage.isRift){const dangers=(stage.riftKey.dangers||[]).map(riftDanger).filter(Boolean).map(d=>d.name).join(' / ');modEl.textContent=`裂界：出撃時にこの鍵を1本消費（撤退・敗北でも戻りません）\n危険：${dangers||'なし'}\n報酬特性：${riftReward(stage.riftKey.reward)?.name||'通常'}`;modEl.style.whiteSpace='pre-line';modEl.classList.remove('hidden');}
   else if(stage.keyDungeon){modEl.textContent=`${stage.world3Identity||'境界鍵ダンジョン'}：出撃時に鍵を1本消費\n${stage.world3Goal||''}${stage.world3Goal?'\n':''}${stage.modifiers?.map(m=>`${m.name}（${m.desc}）`).join(' ／ ')||''}`;modEl.style.whiteSpace='pre-line';modEl.classList.remove('hidden');}
   else if(stage.worldEventStage){modEl.textContent=`探索分岐：${stage.modifiers?.map(m=>`${m.name}（${m.desc}）`).join(' ／ ')||stage.name}`;modEl.style.whiteSpace='pre-line';modEl.classList.remove('hidden');}

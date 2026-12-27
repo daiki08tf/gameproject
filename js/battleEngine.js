@@ -31,6 +31,7 @@ import { findStage, trailView, trailOutcome } from './data/stages.js';
 import { ENEMY_TYPES } from './data/enemies.js';
 import { getItem, RARITY, rarityIndex, baseItemId } from './data/equipment.js';
 import { regionalFieldTarget, regionalClearCandidates, rollRegionalClearLoot } from './data/regionalLoot.js';
+import { regionalChallengeUnlocked } from './data/regionalChallenges.js';
 import { regionalTrailSpecies, REGIONAL_VARIANT } from './data/regionalCompanions.js';
 import { getRune } from './data/runes.js';
 import { SETTLEMENT_MATERIALS } from './data/settlement.js';
@@ -75,7 +76,7 @@ export class BattleEngine {
     // Hunt（巡回）モード：クリア済みStageの再挑戦は、launchOpts経由で
     // 「Elite出現率＋ドロップ倍率」を持つStageコピーとして走らせる。
     // Stageの元データ（CHAPTERS等の共有オブジェクト）には触れない。
-    if (launchOpts?.hunt && !this.stage.isAbyss) {
+    if (launchOpts?.hunt && !this.stage.isAbyss && !this.stage.regionalChallenge) {
       this.stage = {
         ...this.stage,
         hunt: true,
@@ -91,6 +92,9 @@ export class BattleEngine {
       }
     }
     this.chapter = found.chapter;
+    if (this.stage.regionalChallenge && !regionalChallengeUnlocked(this.stage.regionalChallenge,this.chapter,state.data)) {
+      throw Object.assign(new Error('地域挑戦はまだ開放されていません。'),{code:'REGIONAL_CHALLENGE_LOCKED'});
+    }
     this._regionalRematch = !!regionalFieldTarget(this.chapter, this.stage) && state.isStageCleared(this.stage.id);
     this.blessing = this.stage.isAbyss ? getBlessing(blessingId) : null;
     this._abyssReviveUsed = false;
@@ -393,7 +397,7 @@ export class BattleEngine {
       // Boss AI Profile（元指示8番）：この解決ロジック自体はbattle.jsと完全に
       // 同一（resolveBossAIProfileは一切変更しない）。タイマーだけ秒数から
       // ターン数へ変換する。
-      const profile = resolveBossAIProfile(type, this.chapter ? this.chapter.num : null, !!this.stage.isAbyss);
+      const profile = this.stage.regionalChallenge?.enemyType === type ? this.stage.regionalChallenge.profile.ai : resolveBossAIProfile(type, this.chapter ? this.chapter.num : null, !!this.stage.isAbyss);
       enemy.aiPhase = 1;
       enemy.aiProfile = profile;
       if (profile.slam) enemy.slamTurns = roundsFromSeconds(BOSS_AI_LAYER.SLAM_INTERVAL_SEC);
@@ -1770,6 +1774,7 @@ export class BattleEngine {
 
   _grantKillRewards(enemy) {
     enemy._rewardsGranted = true;
+    if (this.stage.regionalChallenge?.enemyType === enemy.type && enemy.dead) this._regionalChallengeBossDefeated = true;
     if (this._regionalRematch && !enemy.boss) {
       if (enemy.trailPathId && enemy.trailPathId === this.trailPath?.id) {
         this._regionalTrailDefeated = enemy.trailPathId;
@@ -2539,9 +2544,40 @@ export class BattleEngine {
     }
   }
 
+  // Challenge gear can ONLY be acquired by defeating the actual final boss
+  // and clearing the entire encounter. First acquisition is guaranteed.
+  _grantRegionalChallengeClear(rng = Math.random) {
+    const def = this.stage.regionalChallenge;
+    if (!def || !this._regionalChallengeBossDefeated || this.aliveEnemies.length || this.hasMoreEncounters()) return null;
+    const records = state.data.regionalChallengeRecords ??= {};
+    const record = records[def.id] || {};
+    const clears = Math.max(0,Math.floor(Number(record.clears)||0));
+    const first = clears === 0;
+    let itemId = null;
+    if (!record.itemFound || rng() < def.repeatChance) {
+      const id=def.item.id,previous=state.data.inventory[id]||0;
+      state.consumeLastWeaponInstanceId?.();state.consumeLastGearInstanceId?.();
+      state.addItem(id,1,{chapter:def.chapter,itemPowerTarget:this.stage.itemPowerTarget,boss:true,dropRegionTags:this.stage.dropRegionTags||[]});
+      const weapon=state.consumeLastWeaponInstanceId?.(),gear=state.consumeLastGearInstanceId?.();
+      itemId=[weapon,gear].find(key=>key&&baseItemId(key)===id&&state.data.inventory[key]>0)
+        ||(state.data.inventory[id]>previous?id:null);
+      if(!itemId)throw new Error('Regional challenge reward missing: '+id);
+      this.runItems.push(itemId);
+    }
+    const stones=first?def.firstStones:def.repeatStones;
+    state.addManastone(stones);
+    const materials=first?state.addSettlementMaterials?.({[def.material]:def.firstMaterial})||{}:{};
+    const rounds=Math.max(1,Math.floor(this.round)||1);
+    records[def.id]={clears:clears+1,bestRounds:Math.min(Number(record.bestRounds)||rounds,rounds),itemFound:!!(record.itemFound||itemId)};
+    state.save();
+    return {id:def.id,name:def.name,first,clears:records[def.id].clears,bestRounds:records[def.id].bestRounds,itemId,stones,materials};
+  }
+
   // 戦闘終了時の報酬・セーブ処理（旧battle.js _endRun()と同一のstate呼び出し）
   _finishBattle(cleared, retreated) {
     if (this.over) return;
+    // Optional challenge completion cannot be fabricated by a partial clear.
+    if(this.stage.regionalChallenge && cleared && (retreated || !this._regionalChallengeBossDefeated || this.aliveEnemies.length || this.hasMoreEncounters()))cleared=false;
     this.over = true;
     let firstClear = false;
     let bonusItem = null;
@@ -2549,6 +2585,7 @@ export class BattleEngine {
     let stageGold = 0;
     let trailMessage = '';
     let regionalCommissionMessages = [];
+    let regionalChallengeResult = null;
     try {
       if (cleared) {
         stageExp = Math.round(this.stage.rewards.exp * this._expMult());
@@ -2594,6 +2631,7 @@ export class BattleEngine {
                 this._regionalTrailDefeated, this._regionalTrailVariant, this._regionalContractTicket, trail.marks) || [];
             }
           }
+          if(this.stage.regionalChallenge)regionalChallengeResult=this._grantRegionalChallengeClear();
           if (firstClear && this.stage.firstClear && this.stage.firstClear.itemId) {
             const rewardId=this.stage.firstClear.itemId;
             const seq=state.data.nextInstanceSeq;
@@ -2617,6 +2655,7 @@ export class BattleEngine {
       items, firstClear,
       ...(trailMessage ? { trailMessage } : {}),
       ...(regionalCommissionMessages.length ? { regionalCommissionMessages } : {}),
+      ...(regionalChallengeResult ? { regionalChallengeResult } : {}),
     };
   }
 }

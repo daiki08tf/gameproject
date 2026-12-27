@@ -259,6 +259,8 @@
         "js/data/regionalCompanions.js",
         "js/data/regionalForge.js",
         "js/data/regionalCommissions.js",
+        "js/data/regionalChallenges.js",
+        "js/screens/regionalChallengeBoard.js",
         "js/patches/regionalCommissionRuntime.js",
         "js/screens/regionalCommissionBoard.js",
         "js/patches/regionalForgeRuntime.js",

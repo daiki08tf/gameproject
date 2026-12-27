@@ -759,6 +759,162 @@ if(process.argv.includes('--regional-commissions')){
   console.log('Regional commission checks passed: 48 chapters, 288 quests, 192 contracts, 144 events, '+battles+' real clears, repeat/cancel/reload and UI');
   process.exit();
 }
+if(process.argv.includes('--regional-challenges')){
+  const {REGIONAL_CHALLENGES,REGIONAL_CHALLENGE_EQUIPMENT,regionalChallengesForChapter,regionalChallengeUnlocked}=await import('../js/data/regionalChallenges.js');
+  const {findStage,finalStageOf}=await import('../js/data/stages.js');
+  const {ENEMY_TYPES}=await import('../js/data/enemies.js');
+  const {allItems,getItem,baseItemId}=await import('../js/data/equipment.js');
+  const {bossEncounterProfile}=await import('../js/data/bossEncounters.js');
+  const {knownCodexEnemyIds}=await import('../js/patches/codexFoundation.js');
+  const {renderRegionalChallengeBoard}=await import('../js/screens/regionalChallengeBoard.js');
+  const {nextStageAfter}=await import('../js/data/resultNextStage.js');
+  assert.equal(REGIONAL_CHALLENGES.length,144);
+  assert.equal(REGIONAL_CHALLENGE_EQUIPMENT.length,144);
+  assert.equal(new Set(REGIONAL_CHALLENGES.map(d=>d.bossName)).size,144);
+  assert.equal(new Set(REGIONAL_CHALLENGE_EQUIPMENT.map(d=>d.name)).size,144);
+  assert.equal(allItems().filter(x=>x.regionalChallengeLoot).length,144);
+  assert.equal(Object.values(ENEMY_TYPES).filter(x=>x.regionalChallengeBoss).length,144);
+  const oldIds=new Set(knownCodexEnemyIds()),maxPoints=state.codexSummary().maxPoints;
+  assert.ok(CHAPTERS.every(c=>c.stages.every(s=>!s.regionalChallenge&&(s.dropTable||[]).every(r=>!getItem(r.itemId)?.regionalChallengeLoot))));
+  let seed=67,clears=0,phases=0,items=new Set();
+  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const fresh=()=>{
+    state.data=JSON.parse(initial);
+    state.data.gold=1000000;state.data.manastone=1000;state.data.weaponEssence=1000;
+    state.data.settlementMaterials={wood:1000,ore:1000,hide:1000,veilstone:1000};
+  };
+  const boost=e=>{e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e11;};
+  function advance(e,limit=500){
+    boost(e);
+    for(let i=0;i<limit&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.advanceTurn(chooseCommand(e,null,'custom'));
+    }
+    assert.ok(e.finalResult?.cleared,e.stage.id);
+    return e.finalResult;
+  }
+  function encounterBoss(e){
+    boost(e);
+    for(let i=0;i<200&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      const boss=e.aliveEnemies.find(x=>x.type===e.stage.regionalChallenge.enemyType);
+      if(boss)return boss;
+      e.advanceTurn(chooseCommand(e,null,'custom'));
+    }
+    assert.fail('boss encounter not reached '+e.stage.id);
+  }
+  const record=id=>state.data.regionalChallengeRecords?.[id];
+  const locked=id=>assert.throws(()=>new BattleEngine(id),{code:'REGIONAL_CHALLENGE_LOCKED'});
+  for(let n=1;n<=48;n++){
+    fresh();
+    const cid='ch'+n,ch=CHAPTERS.find(c=>c.id===cid),final=finalStageOf(ch),defs=regionalChallengesForChapter(n);
+    const [warden,vault,sovereign]=defs;
+    for(const d of defs)locked(d.id);
+    assert.equal(state.data.regionalChallengeRecords,undefined);
+    state.recordStageResult(final.id,true);
+    state.data.trailJournal={[cid]:{clues:3,marks:1,seen:63,last:0,lootMask:63,forgeMask:7,rewardMask:15}};
+    locked(warden.id);
+    state.data.trailJournal[cid].marks=3;
+    assert.ok(regionalChallengeUnlocked(warden,ch,state.data));
+    locked(vault.id);locked(sovereign.id);
+    for(const [i,d] of defs.entries()){
+      if(i===1){locked(d.id);state.data.trailJournal[cid].marks=7;}
+      if(i===2){
+        locked(d.id);
+        state.data.regionalCommissions={[cid]:{events:{brook:'record',ridge:'map',sanctum:'preserve'}}};
+      }
+      const found=findStage(d.id),stage=found.stage;
+      assert.equal(found.chapter.id,cid);
+      assert.equal(stage.branch,true);assert.equal(nextStageAfter(stage),null);
+      assert.ok(stage.waves.every(w=>ENEMY_TYPES[w.type]),d.id);
+      assert.equal(stage.waves.at(-1).type,d.enemyType);
+      assert.ok(stage.recLevel>=final.recLevel);
+      const old=ENEMY_TYPES[n===1?'boss_orcking':cid+'_boss'],newEnemy=ENEMY_TYPES[d.enemyType];
+      assert.ok(newEnemy.hp>old.hp&&newEnemy.atk>old.atk,d.id+" "+JSON.stringify([old.hp,old.atk,newEnemy.hp,newEnemy.atk]));
+      assert.ok(Object.values(getItem(d.item.id).stats).every(v=>Number.isFinite(v)&&v>=0));
+      assert.ok(!oldIds.has(d.enemyType));
+      assert.equal(bossEncounterProfile(d.enemyType).id,d.profile.id);
+      if(i===1)assert.ok(stage.waves.length>=5);
+      if(n===1){
+        const fail=new BattleEngine(d.id);
+        fail._finishBattle(true,false);assert.equal(fail.finalResult.cleared,false);
+        assert.equal(state.isStageCleared(d.id),false);assert.equal(record(d.id),undefined);
+        assert.ok(!fail.finalResult.regionalChallengeResult);
+        const retreat=new BattleEngine(d.id);
+        encounterBoss(retreat);retreat.forceRetreat();
+        assert.equal(state.isStageCleared(d.id),false);assert.equal(record(d.id),undefined);
+        assert.ok(!retreat.finalResult.regionalChallengeResult);
+      }
+      const e=new BattleEngine(d.id,null,{hunt:true,trailChoice:'sanctum'});
+      assert.ok(!e.stage.hunt&&!e.trailPath);
+      const boss=encounterBoss(e);
+      assert.equal(boss.type,d.enemyType);assert.equal(boss.name,d.bossName);
+      assert.equal(boss.combat3Encounter.profile.id,d.profile.id);
+      assert.ok(e.aliveEnemies.some(x=>x.combat3EncounterMinion));
+      // Exercise the actual boss AI at every HP threshold, not only its data.
+      for(const p of d.profile.phases){
+        boss.hp=Math.max(1,Math.floor(boss.maxHp*(p.ratio-.015)));
+        const prev=boss.combat3Encounter.nextPhase;
+        e.performEnemyTurn(boss);
+        assert.equal(boss.combat3Encounter.nextPhase,prev+1,d.id);phases++;
+      }
+      const before=state.data.manastone;
+      const result=advance(e),r=result.regionalChallengeResult;
+      assert.ok(r?.first,d.id);assert.equal(r.id,d.id);assert.equal(r.stones,d.firstStones);
+      assert.ok(state.data.manastone>=before+d.firstStones);
+      assert.equal(baseItemId(r.itemId),d.item.id,d.id);
+      assert.ok(result.items.includes(r.itemId));
+      assert.ok(state.data.inventory[r.itemId]>0);
+      assert.ok(state.equipmentInstance(r.itemId),r.itemId);
+      assert.equal(record(d.id).clears,1);assert.equal(record(d.id).itemFound,true);
+      assert.ok(state.isStageCleared(d.id));assert.ok(state.data.monsterCodex[d.enemyType]?.kills>=1);
+      assert.equal(state.codexSummary().maxPoints,maxPoints);
+      const paid=state.data.manastone;e._finishBattle(true,false);
+      assert.equal(state.data.manastone,paid);assert.equal(record(d.id).clears,1);
+      state.data=state._load();
+      assert.ok(state.isStageCleared(d.id));assert.ok(record(d.id).itemFound);
+      assert.ok(state.data.inventory[r.itemId]>0);items.add(d.item.id);clears++;
+      // Test both the no-drop and repeat-drop outcomes through actual clear.
+      if(i===0||n===1){
+        const retry=new BattleEngine(d.id),grant=retry._grantRegionalChallengeClear;
+        retry._grantRegionalChallengeClear=function(){return grant.call(this,()=>.999);};
+        const again=advance(retry).regionalChallengeResult;
+        assert.equal(again.first,false);assert.equal(again.itemId,null);assert.equal(again.stones,d.repeatStones);
+        assert.equal(record(d.id).clears,2);
+        if(n===1){
+          const second=new BattleEngine(d.id);
+          second._grantRegionalChallengeClear=function(){return grant.call(this,()=>0);};
+          const repeat=advance(second).regionalChallengeResult;
+          assert.equal(baseItemId(repeat.itemId),d.item.id);assert.equal(record(d.id).clears,3);
+        }
+      }
+    }
+    const trail=state.data.trailJournal[cid];
+    assert.equal(trail.lootMask,63);assert.equal(trail.forgeMask,7);assert.equal(trail.rewardMask,15);assert.equal(trail.marks,7);
+  }
+  assert.equal(clears,144);assert.equal(items.size,144);assert.equal(phases,288);
+  // Functional UI check: locked final names hidden; first available button
+  // routes through the same existing stage confirmation callback.
+  fresh();
+  const ch=CHAPTERS.find(c=>c.id==='ch1');
+  state.recordStageResult(finalStageOf(ch).id,true);
+  state.data.trailJournal={ch1:{clues:3,marks:3,seen:63,last:0}};
+  const built=[];
+  document.createElement=tag=>{
+    const el={...fakeEl(),tag,children:[],listeners:{},appendChild(child){this.children.push(child)},addEventListener(type,fn){this.listeners[type]=fn}};
+    built.push(el);return el;
+  };
+  const host=document.createElement('section');let selected=null;
+  renderRegionalChallengeBoard(host,ch,s=>{selected=s;});
+  assert.ok(built.some(el=>el.id==='regionalChallengeBoard'));
+  const buttons=built.filter(el=>el.tag==='button');
+  assert.equal(buttons.length,1);
+  buttons[0].listeners.click();
+  assert.equal(selected.id,'regional-challenge-1-warden');
+  assert.ok(!built.some(el=>el.textContent.includes(regionalChallengesForChapter(1)[2].name)));
+  console.log('Regional challenge checks passed: 48 chapters, 144 boss clears, 144 equipment rewards, 288 phase transitions, replay/locks/reload and UI');
+  process.exit();
+}
 if(process.argv.includes('--projects')){
   const {bindProjectPanel}=await import('../js/patches/settlementUi.js');
   const {renderResult}=await import('../js/screens/result.js');

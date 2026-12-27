@@ -67,6 +67,10 @@ export class TextBattleScreen {
     try {
       this.engine = new BattleEngine(stageId, blessingId, launchOpts);
     } catch (error) {
+      if (error.code === 'REGIONAL_CHALLENGE_LOCKED') {
+        queueMicrotask(() => onEnd?.({cleared:false,retreated:true,regionalChallengeLocked:true,expGained:0,goldGained:0,items:[]}));
+        return;
+      }
       if (error.code !== 'RIFT_KEY_UNAVAILABLE') throw error;
       queueMicrotask(() => onEnd?.({ cleared: false, retreated: true, keyMissing: true, rewards: { gold: 0, exp: 0 } }));
       return;

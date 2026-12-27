@@ -1,3 +1,4 @@
+import { REGIONAL_CHALLENGES } from './regionalChallenges.js';
 /* ============================================================
    敵データ定義
    第1章は既存のまま。第2章以降は chapter metadata から
@@ -195,3 +196,14 @@ ENEMY_TYPES.raid_archeon={
  boss:true,
  raid:true,
 };
+
+// Independent optional boss identities. No changes to any story enemy template.
+export function refreshRegionalChallengeEnemies(){
+ for(const def of REGIONAL_CHALLENGES){
+ const base=ENEMY_TYPES[def.chapter===1?'boss_orcking':'ch'+def.chapter+'_boss'];
+ const next={...base,name:def.bossName,boss:true,role:'boss',chapterId:'ch'+def.chapter,regionalChallengeBoss:true};
+ for(const [key,mult] of Object.entries(def.stats))next[key]=Math.max(1,Math.round(base[key]*mult));
+ ENEMY_TYPES[def.enemyType]=next;
+ }
+}
+refreshRegionalChallengeEnemies();

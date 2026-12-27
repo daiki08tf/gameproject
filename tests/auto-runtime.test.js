@@ -52,3 +52,8 @@ test('all 48 regional commission boards support historical quests, repeatable co
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-commissions'],{encoding:'utf8',timeout:120000}),/Regional commission checks passed: 48 chapters, 288 quests, 192 contracts, 144 events/);
 });
+
+test('regional challenges add 144 optional real boss encounters, exclusive equipment, gated clears and phases',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-challenges'],{encoding:'utf8',timeout:120000}),/Regional challenge checks passed: 48 chapters, 144 boss clears, 144 equipment rewards, 288 phase transitions/);
+});

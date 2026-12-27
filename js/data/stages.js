@@ -4,6 +4,7 @@
    第16章以降は8ステージ＋隠し道（中Bossあり）で展開する。
    ============================================================ */
 import { trailSanctum, TRAIL_IDENTITIES } from './trailSanctums.js';
+import { regionalChallengeDef, buildRegionalChallengeStage } from './regionalChallenges.js';
 import { CHAPTER_SPECS, chapterMult, CHAPTER_REGION_TAGS } from './chapters.js';
 import { CHAPTER_EXPANSION_16_20, CHAPTER_EXPANSION_REGION_TAGS } from './chapters16to20.js';
 import { CHAPTER_EXPANSION_21_25, CHAPTER_EXPANSION_REGION_TAGS_21_25 } from './chapters21to25.js';
@@ -79,6 +80,10 @@ for(const ch of CHAPTERS){
 }
 export function finalStageOf(chapter){return chapter.stages.find(s=>s.boss)||chapter.stages[chapter.stages.length-1];}
 export function findStage(stageId,riftKeys=[]){
+ if(stageId.startsWith('regional-challenge-')){
+  const def=regionalChallengeDef(stageId),chapter=def&&CHAPTERS.find(c=>c.id==='ch'+def.chapter);
+  const stage=buildRegionalChallengeStage(def,chapter);return stage?{chapter,stage}:null;
+ }
  if(stageId.startsWith('rift-')){const key=riftKeys.find(key=>key?.id===stageId.slice(5)),stage=buildRiftStage(key);return stage?{chapter:null,stage}:null;}
  if(stageId.startsWith('abyss-')){
   const raw=stageId.slice('abyss-'.length),[depthText,routeId]=raw.split('~');

@@ -1,3 +1,4 @@
+import { regionalChallengeForEnemy } from './regionalChallenges.js';
 /* Combat 3.3 / Phase 9.2 — Boss Encounter profiles
    Bossを「高HPの単体敵」ではなく、取り巻き・段階変化・守護役を持つ
    Encounterとして扱う。Phase 9.2では外縁世界5Bossを完全個別設計する。 */
@@ -96,6 +97,7 @@ const SPECIAL = Object.freeze({
 });
 
 export function bossEncounterProfile(type){
+  const regional=regionalChallengeForEnemy(type);if(regional)return regional.profile;
   if(SPECIAL[type])return SPECIAL[type];
   return genericProfile(chapterFromType(type));
 }

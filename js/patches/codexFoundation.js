@@ -11,7 +11,7 @@ import './codexEnemyKnowledge.js';
 
 function ensureCodex(){if(!state.data.monsterCodex)state.data.monsterCodex={};return state.data.monsterCodex;}
 function enemyCodexId(enemy){return enemy&&(enemy.type||enemy.enemyType||enemy.name);}
-export function knownCodexEnemyIds(){return Object.keys(ENEMY_TYPES).filter(id=>!id.startsWith('__')&&!isEnemy2GeneratedMaterializationId(id));}
+export function knownCodexEnemyIds(){return Object.keys(ENEMY_TYPES).filter(id=>!id.startsWith('__')&&!isEnemy2GeneratedMaterializationId(id)&&!ENEMY_TYPES[id].regionalChallengeBoss);}
 // Endgame-mode visibility for EVERY Codex entry, Boss included. The Enemy 2.0
 // ecology roll-up (recordEnemy2Discovery) intentionally excludes Bosses --
 // it aggregates interchangeable common enemies by species, not unique
