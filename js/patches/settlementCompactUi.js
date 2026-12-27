@@ -40,6 +40,7 @@ const TABS = [
 // visible on every tab (safe fallback for a future section this map
 // hasn't been updated for yet, rather than it silently disappearing).
 const SELECTOR_TAB = [
+  ['[data-settlement-village]', 'base'],
   ['[data-settlement-era]', 'base'],
   ['[data-regional-development]', 'base'],
   ['[data-regional-rumor-board]', 'base'],
