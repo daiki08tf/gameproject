@@ -62,3 +62,8 @@ test('regional expeditions add all 48 local dispatch boards and trade routes wit
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-expeditions'],{encoding:'utf8',timeout:120000}),/Regional expedition checks passed: 48 chapters, 144 dispatches, 48 routes, 144 trades/);
 });
+
+test('regional industry adds every chapter production chain, shared goods and expedition-backed market contracts',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-industry'],{encoding:'utf8',timeout:120000}),/Regional industry checks passed: 48 chapters, 144 facilities, 432 upgrades, 288 recipes, 192 contracts, 48 network deliveries/);
+});

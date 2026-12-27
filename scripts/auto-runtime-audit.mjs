@@ -759,6 +759,167 @@ if(process.argv.includes('--regional-commissions')){
   console.log('Regional commission checks passed: 48 chapters, 288 quests, 192 contracts, 144 events, '+battles+' real clears, repeat/cancel/reload and UI');
   process.exit();
 }
+if(process.argv.includes('--regional-industry')){
+  const {REGIONAL_INDUSTRY_REGIONS:R,REGIONAL_INDUSTRY_GOODS:G}=await import('../js/data/regionalIndustry.js');
+  const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');
+  const {finalStageOf}=await import('../js/data/stages.js');
+  const {renderRegionalIndustryBoard,renderRegionalIndustryMarket}=await import('../js/patches/regionalIndustryUi.js');
+  const {PRODUCTION_GOODS,PRODUCTION_RECIPES,PRODUCTION_FACILITIES}=await import('../js/data/settlementProduction.js');
+  assert.equal(R.length,48);assert.equal(Object.keys(G).length,144);
+  for(const [k,expected] of [['products',144],['facilities',144],['recipes',288],['contracts',192]]){
+    assert.equal(R.flatMap(r=>r[k]).length,expected);
+    assert.equal(new Set(R.flatMap(r=>r[k].map(x=>x.name))).size,expected);
+  }
+  assert.equal(Object.keys(PRODUCTION_GOODS).length,4);assert.equal(PRODUCTION_RECIPES.length,6);assert.equal(PRODUCTION_FACILITIES.length,4);
+  function setup(){
+    state.data=JSON.parse(initial);
+    state.data.gold=10000000;state.data.manastone=100000;state.data.weaponEssence=100000;
+    state.data.settlementMaterials={wood:10000,ore:10000,hide:10000,veilstone:10000};
+    Object.assign(state.data.settlementBuildings,{hall:15,ranch:10,market:10,watch:10,inn:10});
+    state.data.ranchFacilities={...state.data.ranchFacilities,research:4,training:5,incubator:2};
+  }
+  const funds=()=>({gold:state.data.gold,manastone:state.data.manastone,essence:state.data.weaponEssence,materials:{...state.data.settlementMaterials},goods:{...state.data.settlementBuildings.__settlement3?.production?.goods}});
+  function delta(before,cost={},reward={}){
+    const after=funds();
+    for(const k of ['gold','manastone','essence'])assert.equal(after[k],before[k]-(cost[k]||0)+(reward[k]||0),k);
+    for(const k of ['materials','goods']){
+      const keys=new Set([...Object.keys(before[k]),...Object.keys(after[k]),...Object.keys(cost[k]||{}),...Object.keys(reward[k]||{})]);
+      for(const id of keys)assert.equal(after[k][id]||0,(before[k][id]||0)-(cost[k]?.[id]||0)+(reward[k]?.[id]||0),k+' '+id);
+    }
+  }
+  function reload(){state.save();state.data=state._load();}
+  function open(n,marks=7){
+    const ch=CHAPTERS.find(c=>c.id==='ch'+n);
+    state.recordStageResult(finalStageOf(ch).id,true);
+    state.data.trailJournal ||= {};state.data.trailJournal[ch.id]={clues:3,marks};
+  }
+  function step(n){for(let i=0;i<n;i++)state.advanceSettlementCycle();}
+  function expedition(n,mission,members){
+    const r=state.dispatchRegionalExpedition(n,mission,members);assert.ok(r.ok,JSON.stringify(r));
+    step(r.run.targetCycle-r.run.startCycle);assert.ok(state.claimRegionalExpedition(r.run.id).ok);
+  }
+  let facilities=0,upgrades=0,recipes=0,contracts=0,networks=0;
+  const region=(n)=>R[n-1];
+  function upgrade(n,f){
+    const status=state.regionalIndustryStatus(n).facilities.find(x=>x.id===f);
+    assert.ok(status.canUpgrade,JSON.stringify(status));
+    const before=funds(),res=state.upgradeRegionalIndustry(n,f);assert.ok(res.ok);delta(before,status.nextCost);
+    assert.equal(res.level,status.level+1);upgrades++;if(res.level===1)facilities++;
+  }
+  function craft(n,rec,batches){
+    const q=state.quoteRegionalIndustry(n,rec,batches);assert.ok(q.ok,JSON.stringify(q));
+    const before=funds(),res=state.craftRegionalIndustry(n,rec,batches);assert.ok(res.ok);delta(before,q.cost,q.reward);
+    assert.equal(res.amount,q.amount);return res;
+  }
+  function deliver(n,id){
+    const order=state.regionalIndustryContracts(n).find(o=>o.id===id);
+    assert.equal(order.credits,1);assert.ok(order.canDeliver,JSON.stringify(order));
+    const before=funds(),res=state.deliverRegionalIndustry(n,id);assert.ok(res.ok);delta(before,order.cost,order.reward);
+    const again=funds();assert.ok(!state.deliverRegionalIndustry(n,id).ok);delta(again);
+    contracts++;if(id==='network')networks++;
+  }
+  // Actual v6.8 missions/credits and both chapter production chains for every paired route.
+  for(let a=1;a<=48;a+=2){
+    setup();
+    assert.ok(state.craftSettlementProduction('trail_ration').ok);
+    assert.equal(state.settlementProductionGoods().find(g=>g.id==='ration').amount,1);
+    for(const n of [a,a+1]){
+      const workers=regionalCompanionRegion(n).wild.map(c=>state.createCompanion(c.id));
+      assert.equal(workers.filter(Boolean).length,3);
+      assert.ok(state.regionalIndustryStatus(n).facilities.every(f=>!f.unlocked));
+      assert.ok(!state.upgradeRegionalIndustry(n,'refinery').ok);
+      open(n,0);assert.ok(state.regionalIndustryStatus(n).facilities[0].unlocked);
+      state.data.gold=0;assert.ok(!state.upgradeRegionalIndustry(n,'refinery').ok);
+      state.data.gold=1000000;
+      upgrade(n,'refinery');
+      assert.ok(!state.upgradeRegionalIndustry(n,'workshop').ok);
+      assert.ok(!state.craftRegionalIndustry(n,'refinery_bulk').ok);
+      state.data.trailJournal['ch'+n].marks=7;
+      assert.ok(!state.upgradeRegionalIndustry(n,'atelier').ok);
+      expedition(n,'gather',[workers[0]]);
+      expedition(n,'survey',[workers[1]]);
+      expedition(n,'sanctum',[workers[0],workers[2]]);
+      assert.ok(state.secureRegionalTradeRoute(n).ok);
+      for(const id of ['gather','sanctum'])assert.ok(state.buyRegionalTradeOffer(n,id).ok);
+      for(const [i,f] of region(n).facilities.entries()){
+        if(i>0)upgrade(n,f.id);
+        assert.ok(state.setRegionalIndustryWorker(n,f.id,workers[i]).ok);
+        assert.ok(state.regionalIndustryStatus(n).facilities[i].bonus>=1);
+        if(i>0)assert.ok(!state.setRegionalIndustryWorker(n,f.id,workers[0]).ok);
+        const normal=f.id+'_standard',bulk=f.id+'_bulk';
+        const oldCrafts=state.regionalIndustryStatus(n).recipes.find(r=>r.id===normal).crafted;
+        for(const invalid of [0,-1,1.5,11,Infinity,'2'])assert.ok(!state.craftRegionalIndustry(n,normal,invalid).ok);
+        craft(n,normal,i===0?10:5);recipes++;
+        assert.equal(state.regionalIndustryStatus(n).recipes.find(r=>r.id===normal).crafted,oldCrafts+(i===0?10:5));
+        upgrade(n,f.id);
+        craft(n,bulk,i===0?10:5);recipes++;
+        upgrade(n,f.id);
+        const current=state.regionalIndustryStatus(n).facilities.find(x=>x.id===f.id);
+        assert.equal(current.level,3);assert.ok(!state.upgradeRegionalIndustry(n,f.id).ok);
+        assert.ok(state.regionalIndustryStatus(n).recipes.find(r=>r.id===normal).bonus>=2);
+        reload();assert.equal(state.regionalIndustryStatus(n).facilities[i].worker.id,workers[i]);
+      }
+      if(n===a)assert.ok(!state.regionalIndustryContracts(n).find(o=>o.id==='network').unlocked);
+      for(const id of ['supply','works','specialty'])deliver(n,id);
+      const legacy=region(n).contracts.find(o=>o.id==='works').reward.goods;
+      for(const [id,amount] of Object.entries(legacy))assert.ok(state.settlementProductionGoods().find(g=>g.id===id).amount>=amount);
+      assert.equal(state.settlementProductionGoods().length,4);
+      const before=funds();step(20);delta(before); // no passive material/goods/currency output
+      reload();assert.ok(!state.regionalIndustryContracts(n).find(o=>o.id==='supply').credits);
+    }
+    deliver(a,'network');deliver(a+1,'network');
+    reload();
+    for(const n of [a,a+1])assert.equal(state.regionalIndustryContracts(n).find(o=>o.id==='network').sold,1);
+  }
+  // Verify additive worker assignments and suspended bonuses, with no new restrictions on old gameplay.
+  setup();open(1);const c=regionalCompanionRegion(1).wild.map(x=>state.createCompanion(x.id));
+  assert.ok(state.upgradeRegionalIndustry(1,'refinery').ok);
+  assert.ok(state.setRegionalIndustryWorker(1,'refinery',c[0]).ok);
+  const status=()=>state.regionalIndustryStatus(1).facilities[0];
+  assert.ok(status().bonus>0);
+  const base=state.quoteRegionalIndustry(1,'refinery_standard',1);
+  assert.ok(state.setCompanionSlot(0,c[0]));assert.equal(status().bonus,0);
+  assert.ok(state.quoteRegionalIndustry(1,'refinery_standard',1).amount<base.amount);
+  state.setCompanionSlot(0,null);assert.ok(status().bonus>0);
+  assert.ok(state.setRanchTrainee(0,c[0]));assert.equal(status().bonus,0);state.setRanchTrainee(0,null);
+  const run=state.dispatchRegionalExpedition(1,'gather',[c[0]]);assert.ok(run.ok);assert.equal(status().bonus,0);
+  step(2);assert.ok(state.claimRegionalExpedition(run.run.id).ok);assert.ok(status().bonus>0);
+  assert.ok(state.secureRegionalTradeRoute(1).ok);
+  craft(1,'refinery_standard',5);deliver(1,'supply');contracts--; // extra repeat proof, not catalog count
+  expedition(1,'gather',[c[0]]);assert.equal(state.regionalIndustryContracts(1).find(o=>o.id==='supply').credits,1);
+  const before=funds();state.data.gold=0;
+  assert.equal(state.craftRegionalIndustry(1,'refinery_standard',1).reason,'cost');
+  assert.deepEqual(funds().goods,before.goods);state.data.gold=before.gold;
+  assert.ok(state.releaseCompanion(c[0]));assert.equal(status().bonus,0);
+  assert.ok(state.setRegionalIndustryWorker(1,'refinery',null).ok);
+  assert.ok(state.setRegionalIndustryWorker(1,'refinery',c[1]).ok);
+  state.save();reload();assert.equal(status().worker.id,c[1]);
+
+  // Real event handlers: construct, staff, batch process, then deliver through the UI.
+  setup();open(1);const member=state.createCompanion(regionalCompanionRegion(1).wild[0].id);
+  expedition(1,'gather',[member]);assert.ok(state.secureRegionalTradeRoute(1).ok);
+  function node(tag='div'){
+    const e={tag,children:[],style:{},dataset:{},value:'',textContent:'',listeners:{},
+      appendChild(x){this.children.push(x);return x;},setAttribute(){},addEventListener(k,fn){this.listeners[k]=fn;}};
+    Object.defineProperty(e,'innerHTML',{set(){e.children=[];}});return e;
+  }
+  const orig=document.createElement;document.createElement=node;
+  const flatten=n=>[n,...n.children.flatMap(flatten)];
+  const board=renderRegionalIndustryBoard(node()),all=()=>flatten(board);
+  const build=all().find(x=>x.textContent==='施設を建設');assert.equal(build.disabled,false);build.listeners.click();
+  const staff=all().filter(x=>x.tag==='select')[1];staff.value=member;
+  all().find(x=>x.textContent==='担当を更新').listeners.click();
+  assert.equal(status().worker.id,member);
+  const batch=all().filter(x=>x.tag==='select')[2];batch.value='5';batch.listeners.change();
+  const go=all().find(x=>x.textContent==='加工する');assert.equal(go.disabled,false);go.listeners.click();
+  assert.ok(state.regionalIndustryGoods(1)[0].amount>=10);
+  const market=renderRegionalIndustryMarket(node()),send=flatten(market).find(x=>x.textContent==='納品する');
+  assert.equal(send.disabled,false);send.listeners.click();
+  assert.equal(state.regionalIndustryContracts(1)[0].sold,1);
+  document.createElement=orig;
+  console.log('Regional industry checks passed: 48 chapters, '+facilities+' facilities, '+upgrades+' upgrades, '+recipes+' recipes, '+contracts+' contracts, '+networks+' network deliveries, staffing, exact costs, legacy goods, reload and UI');
+  process.exit();
+}
 if(process.argv.includes('--regional-expeditions')){
   const {REGIONAL_EXPEDITION_REGIONS:R}=await import('../js/data/regionalExpeditions.js');
   const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');

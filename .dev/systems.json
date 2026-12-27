@@ -350,6 +350,9 @@
       "title": "Settlement hub / incidents / seasons / ranch UI",
       "paths": [
         "js/data/regionalExpeditions.js",
+        "js/data/regionalIndustry.js",
+        "js/patches/regionalIndustryRuntime.js",
+        "js/patches/regionalIndustryUi.js",
         "js/patches/regionalExpeditionRuntime.js",
         "js/patches/regionalExpeditionUi.js",
         "js/data/settlement",

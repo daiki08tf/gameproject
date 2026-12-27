@@ -23,6 +23,7 @@ import './settlementSeasons.js';
 import './settlementIdentity.js';
 import './settlementExpeditions.js';
 import './regionalExpeditionRuntime.js';
+import './regionalIndustryRuntime.js';
 import './settlementEndgameNetwork.js';
 import './settlementArena.js';
 import './settlementChronicle.js';
