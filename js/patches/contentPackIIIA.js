@@ -56,8 +56,8 @@ function shouldInject(engine,def){
 }
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp3Start(stageId,onEnd,blessingId){
-  const out=previousStart.call(this,stageId,onEnd,blessingId);
+TextBattleScreen.prototype.start=function cp3Start(stageId,onEnd,blessingId,...launchArgs){
+  const out=previousStart.call(this,stageId,onEnd,blessingId,...launchArgs);
   const def=CP3_HIDDEN_ENCOUNTERS[stageId];
   if(def&&registerEnemy(def)&&shouldInject(this.engine,def)){
     // Keep the first visible encounter unchanged; add exactly one compact follow-up.

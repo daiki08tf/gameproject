@@ -75,9 +75,9 @@ function grantBossReward(id,def){
 }
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp3BStart(stageId,onEnd,blessingId){
+TextBattleScreen.prototype.start=function cp3BStart(stageId,onEnd,blessingId,...launchArgs){
   const wrappedEnd=result=>{if(result?.cleared&&this._cp3BBossId){const def=CP3_HIDDEN_BOSSES[this._cp3BBossId];if(def)grantBossReward(this._cp3BBossId,def);}return onEnd?.(result);};
-  const out=previousStart.call(this,stageId,wrappedEnd,blessingId);
+  const out=previousStart.call(this,stageId,wrappedEnd,blessingId,...launchArgs);
   this._cp3BBossId=null;
   const found=eligibleBoss(stageId);if(!found)return out;
   const[id,def]=found;if(!registerBoss(id,def))return out;

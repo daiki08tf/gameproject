@@ -11,7 +11,9 @@ import { ABYSS_EXPANSION_LAYER, HUNT_LAYER, ECONOMY } from '../js/data/balance.j
 
 function fresh() { state.data = state.defaultData ? state.defaultData() : state.data; }
 
-test('launchOpts.hunt でElite化・報酬倍率・dropMultが有効になる', () => {
+test('launchOpts.hunt でElite化・報酬倍率・dropMultが有効になる', t => {
+  // Avoid roamer replacement and force a roll below the 90% elite cap.
+  t.mock.method(Math, 'random', () => 0.5);
   fresh();
   const eng = new BattleEngine('1-1', null, { hunt: true, huntEliteChance: 1, dropMult: 2 });
   assert.equal(eng.stage.hunt, true);

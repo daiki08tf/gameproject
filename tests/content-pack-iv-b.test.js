@@ -53,7 +53,7 @@ test('CP4-2 captures readiness before the previous start so CP4-1 cannot chain d
   const beforeIndex=runtime.indexOf('const before=cp4ParallaxProgress');
   const wrappedIndex=runtime.indexOf('const wrappedOnEnd=(result)=>');
   const recordIndex=runtime.lastIndexOf('recordContact(stageId,wasReady,result)');
-  const callIndex=runtime.indexOf('previousStart.call(this,stageId,wrappedOnEnd,blessingId)');
+  const callIndex=runtime.indexOf('previousStart.call(this,stageId,wrappedOnEnd,blessingId,...launchArgs)');
   // CLR-8: readiness (`wasReady`) must be snapshotted before the battle
   // actually starts, and recordContact can only run from inside the wrapped
   // onEnd callback that TextBattleScreen invokes when the battle resolves —

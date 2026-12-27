@@ -51,7 +51,7 @@ if(state.rumorNotebook&&!state.rumorNotebook.__cp4a){
 }
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp4DeepGreenStart(stageId,onEnd,blessingId){
+TextBattleScreen.prototype.start=function cp4DeepGreenStart(stageId,onEnd,blessingId,...launchArgs){
   const wrappedOnEnd=(result)=>{
     const step=recordStep(stageId,result);
     if(step){
@@ -62,7 +62,7 @@ TextBattleScreen.prototype.start=function cp4DeepGreenStart(stageId,onEnd,blessi
     }
     return onEnd?.(result);
   };
-  return previousStart.call(this,stageId,wrappedOnEnd,blessingId);
+  return previousStart.call(this,stageId,wrappedOnEnd,blessingId,...launchArgs);
 };
 
 syncCP4DeepGreen();

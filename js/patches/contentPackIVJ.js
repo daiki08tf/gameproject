@@ -32,7 +32,7 @@ function grantEvidence(stageId,result){
 state.cp4VeilEvidenceProgress=function(){return syncCP4VeilEvidence();};
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp4VeilEvidenceStart(stageId,onEnd,blessingId){
+TextBattleScreen.prototype.start=function cp4VeilEvidenceStart(stageId,onEnd,blessingId,...launchArgs){
   const wrappedOnEnd=(result)=>{
     const granted=grantEvidence(stageId,result);
     if(granted){
@@ -41,5 +41,5 @@ TextBattleScreen.prototype.start=function cp4VeilEvidenceStart(stageId,onEnd,ble
     }
     return onEnd?.(result);
   };
-  return previousStart.call(this,stageId,wrappedOnEnd,blessingId);
+  return previousStart.call(this,stageId,wrappedOnEnd,blessingId,...launchArgs);
 };

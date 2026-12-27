@@ -93,6 +93,7 @@ import './patches/secretJobsPhase2.js';
 import './patches/pacingWalls.js';
 import './patches/pacingMaterials.js';
 import { showAbyssRunChoice } from './patches/abyssRunUi.js';
+import { collectCamp } from './screens/autoRewards.js';
 import { showToast } from './patches/toastFeedback.js';
 import { TextBattleScreen } from './screens/textBattle.js';
 import { renderHome } from './screens/home.js';
@@ -111,6 +112,12 @@ import { nextStageAfter } from './data/resultNextStage.js';
 import { Audio_ } from './audio.js';
 
 const battle=new TextBattleScreen();let pendingStage=null,lastStageId=null,currentChapterIndex=0,cameFromAbyss=false,nextResultStage=null,nextResultRouteChoice=false,arenaGoldSnapshot=null;
+battle.startTraining = stage => {
+  if (!state.isStageCleared(stage.id) || stage.branch || stage.isAbyss || stage.isRift) return;
+  pendingStage=stage;
+  cameFromAbyss=false;
+  startBattle(stage,getSelectedBlessingId());
+};
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
 function goHome(){if(state.abyssRun?.().active)state.abyssRunEnd();renderHome();showScreen('homeScreen');}
 function goChapterSelect(){renderChapterSelect(chapterIndex=>goStageSelect(chapterIndex));showScreen('chapterSelectScreen');}
@@ -125,7 +132,7 @@ window.addEventListener('settlement-defense-start',event=>{const id=event.detail
 // タップを __bladeValeStartQueued に記録しているので、ここで回収する。
 // 二重起動は dataset.starting のまま残るボタン状態と starting フラグで防ぐ。
 let titleStarted=false;
-function startFromTitle(){if(titleStarted)return;titleStarted=true;Audio_.tap();goHome();}
+function startFromTitle(){if(titleStarted)return;titleStarted=true;Audio_.tap();const campReport=collectCamp();goHome();if(campReport)showToast(campReport);}
 document.getElementById('titleStartBtn').addEventListener('click',startFromTitle);
 if(window.__bladeValeStartQueued)queueMicrotask(startFromTitle);
 document.getElementById('goStageBtn').addEventListener('click',()=>{Audio_.tap();goChapterSelect();});document.getElementById('goEquipBtn').addEventListener('click',()=>{Audio_.tap();renderEquipment();showScreen('equipmentScreen');});document.getElementById('goStatusBtn').addEventListener('click',()=>{Audio_.tap();renderStatus();showScreen('statusScreen');});document.getElementById('statusBackBtn').addEventListener('click',()=>{Audio_.tap();goHome();});document.getElementById('goJobBtn').addEventListener('click',()=>{Audio_.tap();renderJobs();showScreen('jobsScreen');});document.getElementById('goBlacksmithBtn').addEventListener('click',()=>{Audio_.tap();renderBlacksmith();showScreen('blacksmithScreen');});document.getElementById('goRebirthBtn').addEventListener('click',()=>{Audio_.tap();renderRebirth();showScreen('rebirthScreen');});document.getElementById('goSpellBtn').addEventListener('click',()=>{Audio_.tap();renderSpellScreen();showScreen('spellScreen');});document.getElementById('goAbyssBtn').addEventListener('click',()=>{if(!state.isAbyssUnlocked())return;Audio_.tap();goAbyssList();});

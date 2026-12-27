@@ -7,6 +7,7 @@
    ============================================================ */
 import { BattleEngine } from '../battleEngine.js';
 import { describeRound, describeBattleEnd } from '../battleLog.js';
+import { installAutoPlay } from './autoPlay.js';
 import { Audio_ } from '../audio.js';
 
 const MAX_LOG_LINES = 200; // ログが際限なく伸びないよう上限を設ける
@@ -68,7 +69,11 @@ export class TextBattleScreen {
       queueMicrotask(() => onEnd?.({ cleared: false, retreated: true, keyMissing: true, rewards: { gold: 0, exp: 0 } }));
       return;
     }
-    this.onEnd = onEnd;
+    if (typeof Option !== 'undefined') this.autoPlay ??= installAutoPlay(this);
+    this.onEnd = result => {
+      onEnd?.(result);
+      this.autoPlay?.finish(this.engine.stage, result);
+    };
     this.selectedTargetId = null;
     this.logLines = [];
     this.locked = false;
@@ -81,6 +86,7 @@ export class TextBattleScreen {
     // フラグとして保持され、続く最初のコマンド解決時にも正しく効く）
     this._revealNextGroupIfNeeded();
     this._render();
+    this.autoPlay?.start();
   }
 
   // 現在の遭遇グループを全滅させた直後は、engine.aliveEnemies.length===0の

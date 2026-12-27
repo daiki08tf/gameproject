@@ -97,11 +97,11 @@ BattleEngine.prototype._finishBattle = function (cleared, retreated) {
   try {
     const killMats = this._pacingKillMaterials;
     if (killMats && Object.keys(killMats).length && this.finalResult) {
-      state.addSettlementMaterials?.(killMats);
-      this.finalResult.killMaterials = { ...killMats };
+      const gained = state.addSettlementMaterials(killMats);
+      this.finalResult.killMaterials = { ...gained };
       // クリア時の拠点素材行と統合して表示できるようマージする。
       this.finalResult.settlementMaterials = mergeInto(
-        { ...(this.finalResult.settlementMaterials || {}) }, killMats);
+        { ...(this.finalResult.settlementMaterials || {}) }, gained);
     }
     // 章ボスの初クリアでは境界石を1つ確定で渡す。撃破ロール（確率）
     // だけでは運次第で牧舎Lv.1が永久に開かない可能性があるため、
@@ -109,9 +109,25 @@ BattleEngine.prototype._finishBattle = function (cleared, retreated) {
     if (cleared && !retreated && this.finalResult?.firstClear
         && (this.stage?.boss || this.stage?.midBoss) && !this.stage?.isAbyss
         && /^ch\d+$/.test(this.chapter?.id || '')) {
-      state.addSettlementMaterials?.({ veilstone: 1 });
+      // One-time stone supply scales with the main boss, never repeat kills.
+      const extra = this.stage.boss && !this.stage.branch
+        ? Math.min(16, Math.floor((this.stage.recLevel || 0) / 1000)) : 0;
+      const gained = state.addSettlementMaterials({ veilstone: 1 + extra });
       this.finalResult.settlementMaterials = mergeInto(
-        { ...(this.finalResult.settlementMaterials || {}) }, { veilstone: 1 });
+        { ...(this.finalResult.settlementMaterials || {}) }, gained);
+    }
+    // Endgame rebuilding remains possible for saves past the first-clear rewards.
+    if (cleared && !retreated && this.finalResult?.firstClear === false &&
+        this.stage?.boss && !this.stage.branch && !this.stage.hunt &&
+        !this.stage.isAbyss && !this.stage.isRift && /^ch\d+$/.test(this.chapter?.id || '')) {
+      if (!this.stage.cursed && !this.stage.arenaTraining && !this.stage.settlementDefenseIncidentId &&
+          state.creditBossOrder?.(this.stage.id)) this.finalResult.bossOrder = this.stage.id;
+      const stones = Math.min(3, Math.floor((this.stage.recLevel || 0) / 6000));
+      if (stones > 0) {
+        const gained = state.addSettlementMaterials({ veilstone: stones });
+        this.finalResult.settlementMaterials = mergeInto(
+          { ...(this.finalResult.settlementMaterials || {}) }, gained);
+      }
     }
     // 敗北ガイド用にステージ情報を結果へ載せる（追加のみ・後方互換）。
     if (this.finalResult && this.stage) {

@@ -56,8 +56,8 @@ function shouldInject(engine,def){
 }
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp2Start(stageId,onEnd,blessingId){
-  const out=previousStart.call(this,stageId,onEnd,blessingId);
+TextBattleScreen.prototype.start=function cp2Start(stageId,onEnd,blessingId,...launchArgs){
+  const out=previousStart.call(this,stageId,onEnd,blessingId,...launchArgs);
   const def=encounterDefForStage(stageId);
   if(def&&registerEncounterEnemy(def)&&shouldInject(this.engine,def)){
     // The initial encounter is already visible. Insert the hidden ecology as the

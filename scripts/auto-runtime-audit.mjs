@@ -1,0 +1,206 @@
+// Node only: isolated storage and minimal DOM for main.js. No browser layout assertions.
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  _m: new Map(),
+  getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+  setItem(k, v) { this._m.set(k, String(v)); },
+  removeItem(k) { this._m.delete(k); },
+}});
+const fakeEl = () => ({ appendChild(){}, insertBefore(){}, addEventListener(){}, removeEventListener(){}, classList:{add(){},remove(){},toggle(){},contains:()=>false}, style:{}, dataset:{}, setAttribute(){}, removeAttribute(){}, innerHTML:'', textContent:'', querySelector:()=>null, querySelectorAll:()=>[], remove(){}, closest:()=>null, append(){}, prepend(){} });
+globalThis.document = { getElementById:()=>null, querySelector:()=>null, querySelectorAll:()=>[], createElement:fakeEl, createTextNode:()=>({}), addEventListener(){}, body:fakeEl(), head:fakeEl(), documentElement:fakeEl() };
+globalThis.window = { addEventListener(){}, dispatchEvent(){}, location:{href:''} };
+globalThis.MutationObserver = class { observe(){} disconnect(){} takeRecords(){return[]} };
+globalThis.requestAnimationFrame = () => 0;
+
+const els=new Map();
+const html=(await import("node:fs")).readFileSync(new URL('../index.html',import.meta.url),"utf8");document.getElementById=id=>{if(!id.endsWith("Btn")&&!html.includes('id="'+id+'"'))return null;if(!els.has(id))els.set(id,{...fakeEl(),id,querySelector(q){return q===".subbar"?fakeEl():null},cloneNode(){return this},replaceWith(){},after(){},before(){},replaceChildren(){},children:[],childNodes:[],getAttribute(){return null},getBoundingClientRect(){return {width:375,height:667}}});return els.get(id)};
+window.localStorage=localStorage;
+window.document=document;
+window.requestAnimationFrame=requestAnimationFrame;
+globalThis.CustomEvent ??= class {};
+await import('../js/main.js');
+const {state}=await import('../js/state.js');
+const {CHAPTERS}=await import('../js/data/stages.js');
+const {BattleEngine}=await import('../js/battleEngine.js');
+const {chooseCommand}=await import('../js/screens/autoPlay.js');
+const {session,handleGear}=await import('../js/screens/autoRewards.js');
+const {recoveryStep}=await import('../js/screens/autoRecovery.js');
+const initial=JSON.stringify(state.data);
+const {default:assert}=await import('node:assert/strict');
+if(process.argv.includes('--smoke')){
+  const {TextBattleScreen}=await import('../js/screens/textBattle.js');
+  const {stageFromCard}=await import('../js/patches/finalIntegrationUi.js');
+  const {HUNT_LAYER}=await import('../js/data/balance.js');
+  Math.random=()=>.5;
+  const screen=new TextBattleScreen();
+  screen._render=()=>{};
+  screen.start('1-1',()=>{},null,{hunt:true,dropMult:2,huntEliteChance:.3,cursed:true});
+  assert.equal(screen.engine.stage.hunt,true);
+  assert.equal(screen.engine.stage.cursed,true);
+  assert.equal(screen.engine.stage.dropMult,2*HUNT_LAYER.CURSED_DROP_BONUS);
+  const normal=new BattleEngine('1-1');
+  assert.ok(!normal.stage.hunt);
+  for(let i=0;i<100&&!normal.over;i++){
+    if (!normal.aliveEnemies.length) normal.beginNextEncounter();
+    normal.advanceTurn(chooseCommand(normal));
+  }
+  assert.ok(normal.finalResult?.cleared);
+  const replay=new BattleEngine('1-1')._spawnEnemy('grunt');
+  assert.ok(replay.maxHp>normal.enemies[0].maxHp);
+  for(const chapter of CHAPTERS.filter(ch=>/^ch\d+$/.test(ch.id))){
+    for (const stage of chapter.stages) {
+      const card={dataset:{stageId:stage.id},querySelector:()=>({textContent:stage.name})};
+      assert.equal(stageFromCard(card)?.id,stage.id);
+      card.dataset.stageState='locked';
+      assert.equal(stageFromCard(card),null);
+    }
+  }
+  for(const id of ['39-7','39-8','39-B','43-1']){
+    const stage=CHAPTERS.flatMap(c=>c.stages).find(s=>s.id===id);
+    assert.equal(stageFromCard({querySelector:()=>({textContent:stage.name})})?.id,id);
+  }
+  state.addSettlementMaterials({wood:200,hide:200,ore:200,veilstone:100});
+  assert.ok(state.upgradeSettlement('hall').ok);
+  assert.ok(state.upgradeSettlement('ranch').ok);
+  const capacity=state.ranchCapacity();
+  state.save();
+  state.data=state._load();
+  assert.equal(state.settlementLevel('ranch'),1);
+  assert.equal(state.ranchCapacity(),capacity);
+  assert.ok(state.isStageCleared('1-1'));
+  const {storyHealing}=await import('../js/data/enemyStoryHealing.js');
+  const target={hp:10,maxHp:100};
+  const story={stage:{id:'10-4'},chapter:{id:'ch10'}};
+  assert.equal(storyHealing(story,target,60),60);
+  assert.equal(storyHealing(story,target,60),15);
+  assert.equal(storyHealing(story,target,60),0);
+  assert.equal(storyHealing({...story,worldTier:{rank:1}},target,60),60);
+  assert.equal(storyHealing({...story,stage:{...story.stage,hunt:true}},target,60),60);
+  const {allItems}=await import('../js/data/equipment.js');
+  const named=allItems().filter(i=>/^ch3[345]_named/.test(i.id));
+  assert.ok(named.length>=5 && named.every(i=>i.effects?.every(e=>e?.kind)));
+  assert.equal(state.progression3OuterStory.max,24800);
+  for(const chapter of CHAPTERS.filter(c=>c.num>=37 && /^ch\d+$/.test(c.id))){
+    assert.ok(chapter.stages[0].rewards.exp>1000000,chapter.id);
+  }
+  const stones=[];
+  for(let run=0;run<2;run++){
+    const before=state.data.settlementMaterials.veilstone;
+    const e=new BattleEngine('48-8');
+    e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e12;
+    for(let i=0;i<400&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.advanceTurn(chooseCommand(e));
+    }
+    assert.ok(e.finalResult?.cleared);
+    const delta=state.data.settlementMaterials.veilstone-before;
+    assert.equal(delta,e.finalResult.settlementMaterials.veilstone);
+    stones.push(delta-(e.finalResult.killMaterials?.veilstone||0));
+  }
+  assert.deepEqual(stones,[Math.round(17*state.settlementEffect('materialMult')),Math.round(3*state.settlementEffect('materialMult'))]);
+  assert.equal(state.bossOrders().find(o=>o.stage==='48-8').left,1);
+  assert.equal(state.fulfillBossOrder('48-8'),false); // locked
+  state.data.settlementBuildings.hall=10;
+  state.data.settlementMaterials={wood:300,ore:150,hide:599,veilstone:7};
+  assert.equal(state.fulfillBossOrder('48-8'),false);
+  assert.equal(state.fulfillBossOrder('missing'),false);
+  state.data.settlementMaterials.hide++;
+  state.save();
+  state.data=state._load();
+  const {renderMarket}=await import('../js/patches/settlementMarketUi.js');
+  const lookup=document.getElementById;
+  let submit;
+  const panel={innerHTML:'',querySelectorAll:sel=>sel==='[data-boss-order]'?
+    [{dataset:{bossOrder:'48-8'},addEventListener:(ev,fn)=>{submit=fn;}}]:[]};
+  document.getElementById=id=>id==='settlementMarketContent'?panel:lookup(id);
+  renderMarket();
+  assert.equal((panel.innerHTML.match(/data-boss-order=/g)||[]).length,3);
+  assert.ok(panel.innerHTML.includes('境界石 +12'));
+  submit();
+  document.getElementById=lookup;
+  assert.deepEqual(state.data.settlementMaterials,{wood:0,ore:0,hide:0,veilstone:19});
+  state.save();
+  state.data=state._load();
+  assert.equal(state.bossOrders().find(o=>o.stage==='48-8').left,0);
+  assert.equal(state.fulfillBossOrder('48-8'),false);
+  assert.equal(state.creditBossOrder('10-5'),false);
+  const {gearStatMult}=await import('../js/data/chapters.js');
+  assert.ok(Math.abs(gearStatMult('atk',31)/gearStatMult('atk',30)-1.245)<1e-8);
+  const caster={player:{hp:100,maxHp:100,atk:100,mag:5},round:1,aliveEnemies:[{id:1}],
+    availableSkills:()=>[{id:'cannon',magic:true,type:'damage',target:'enemy',power:6,selfBuff:{}}],
+    availableSpells:()=>[],_probeTechnique:()=>({ok:true})};
+  assert.equal(chooseCommand(caster).type,'attack');
+  caster.round=3;
+  assert.equal(chooseCommand(caster).techId,'cannon');
+  console.log('Runtime checks passed');
+  process.exit(0);
+}
+if(process.argv.includes('--sweep')){
+  let passed=0;
+  for(const chapter of CHAPTERS.filter(c=>/^(ch\d+$|gaiden_|side8?_)/.test(c.id))){
+    for(const stage of chapter.stages){
+      state.data=JSON.parse(initial);
+      let n=733;
+      Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+      const e=new BattleEngine(stage.id);
+      e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e10;
+      for(let i=0;i<400&&!e.over;i++){
+        if(!e.aliveEnemies.length)e.beginNextEncounter();
+        e.advanceTurn(chooseCommand(e,null,'custom'));
+      }
+      assert.ok(e.finalResult?.cleared&&state.isStageCleared(stage.id),stage.id);
+      passed++;
+    }
+  }
+  console.log('Boosted story, side and bounty checks',passed);
+  const machine=CHAPTERS.find(c=>c.id==='machine_world').stages.map(s=>s.id);
+  const extra=[...machine,'abyss-1','abyss-10','abyss-100','raid-archeon',
+    'secret-convergence-observatory','observedbranch-tree-sovereign-2',
+    'observedbranch-tree-sovereign-boss','rift'];
+  for (const id of extra) {
+    state.data=JSON.parse(initial);
+    const key=id==='rift'?state.addRiftKey(800):null;
+    const e=new BattleEngine(key?'rift-'+key.id:id);
+    e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e12;
+    for(let i=0;i<400&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.advanceTurn(chooseCommand(e,null,'custom'));
+    }
+    assert.ok(e.finalResult?.cleared,id);
+    if(key)assert.ok(!state.riftKeys().some(k=>k.id===key.id));
+  }
+  console.log('Boosted machine and generated stage checks',extra.length);
+  process.exit(0);
+}
+for(const rounds of (process.env.ROUNDS||'0,3').split(',').map(Number)){
+let stops={},runs=0;
+for(let seed=1;seed<=Number(process.env.N||20);seed++){
+  let n=seed;Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+  state.data=JSON.parse(initial);
+  let end='clear';
+  story:for(const chapter of CHAPTERS.slice(0,Number(process.env.CH||3))){
+    for(const goal of chapter.stages.filter(s=>!s.branch)){
+      let plan=null,stage=goal;
+      while(true){
+        const seq=state.data.nextInstanceSeq;
+        const e=new BattleEngine(stage.id);
+        for(let i=0;i<400&&!e.over;i++){
+          if(!e.aliveEnemies.length)e.beginNextEncounter();
+          e.advanceTurn(chooseCommand(e,null,process.env.PLAN||'balanced'));
+        }
+        const r=e.finalResult;
+        if(!r)throw Error('timeout '+stage.id);
+        runs++;
+        if(process.env.LOG)console.log(seed,stage.id,r.cleared,state.currentLevel,e.player.hp,e.player.maxHp,r.expGained,r.items?.length);
+        if(process.env.EQUIP!=='0')handleGear(session(),r,seq,true,false);
+        if(r.cleared&&stage===goal)break;
+        plan=recoveryStep(plan,stage,chapter,r,rounds,id=>state.isStageCleared(id));
+        if(!plan||plan.halt){end=stage===goal?goal.id:'farm-'+stage.id;break story;}
+        stage=plan.action==='return'?goal:plan.farm;
+      }
+    }
+  }
+  stops[end]=(stops[end]||0)+1;
+}
+console.log({rounds,runs,stops});
+}
+process.exit();

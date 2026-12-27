@@ -80,13 +80,13 @@ if(!globalThis.__BLADE_VALE_STORY11_CORE_JOURNEY__){
   attachJourneyStory();
 
   const originalStart=TextBattleScreen.prototype.start;
-  TextBattleScreen.prototype.start=function(stageId,onEnd,blessingId){
+  TextBattleScreen.prototype.start=function(stageId,onEnd,blessingId,...launchArgs){
     const wrappedEnd=(result)=>{
       const clearLines=storyClearLines(this.engine?.stage,result);
       if(clearLines.length){this._pushLines(clearLines);this._render();}
       if(onEnd)onEnd(result);
     };
-    originalStart.call(this,stageId,wrappedEnd,blessingId);
+    originalStart.call(this,stageId,wrappedEnd,blessingId,...launchArgs);
     const opening=storyStartLines(this.engine?.stage);
     if(opening.length){
       const battleStartIndex=this.logLines.indexOf('戦闘開始！');

@@ -129,7 +129,7 @@ const SCREEN_MARK = Symbol.for('bladeVale.postCp3SurveyConditionScreenStart');
 if (!TextBattleScreen.prototype[SCREEN_MARK]) {
   TextBattleScreen.prototype[SCREEN_MARK] = true;
   const originalStart = TextBattleScreen.prototype.start;
-  TextBattleScreen.prototype.start = function(stageId, onEnd, blessingId) {
-    return originalStart.call(this, stageIdForActiveDeepSurveyCondition(stageId), onEnd, blessingId);
+  TextBattleScreen.prototype.start = function(stageId, onEnd, blessingId,...launchArgs) {
+    return originalStart.call(this, stageIdForActiveDeepSurveyCondition(stageId), onEnd, blessingId,...launchArgs);
   };
 }

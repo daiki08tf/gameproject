@@ -3,14 +3,14 @@
     "schemaVersion": 1,
     "generator": "scripts/dev/map.mjs",
     "git": {
-      "branch": "main",
-      "head": "10229bc",
-      "remote": "https://github.com/daiki08tf/gameproject.git"
+      "branch": "unknown",
+      "head": "unknown",
+      "remote": null
     },
     "fileCounts": {
-      "total": 1103,
-      "code": 948,
-      "tests": 373
+      "total": 1116,
+      "code": 961,
+      "tests": 378
     }
   },
   "systems": [
@@ -45,6 +45,9 @@
         "tests/adventure-world4-scenes.test.js",
         "tests/adventure-world4-session.test.js",
         "tests/archaeology.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-tactics.test.js",
         "tests/c1-job-identity-migration.test.js",
         "tests/codex-endgame-activity-tracking.test.js",
         "tests/consumables.test.js",
@@ -133,6 +136,7 @@
         "screens",
         "settlement",
         "tests",
+        "tooling",
         "ui",
         "world"
       ],
@@ -374,6 +378,8 @@
         "js/patches/worldMapUi.js",
         "js/patches/worldTierRuntime.js",
         "js/screens/abyss.js",
+        "js/screens/autoPlay.js",
+        "js/screens/autoRewards.js",
         "js/screens/blacksmith.js",
         "js/screens/chapterSelect.js",
         "js/screens/equipment.js",
@@ -391,6 +397,7 @@
         "js/screens/textBattle.js",
         "js/screens/wayfarerTree.js",
         "js/screens/weaponCodex.js",
+        "scripts/auto-audit.mjs",
         "tests/adventure-world4-build-expression.test.js",
         "tests/adventure-world4-discoveries.test.js",
         "tests/adventure-world4-event-memory.test.js",
@@ -404,6 +411,9 @@
         "tests/adventure-world4-scenes.test.js",
         "tests/adventure-world4-session.test.js",
         "tests/archaeology.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-tactics.test.js",
         "tests/c1-job-identity-migration.test.js",
         "tests/codex-endgame-activity-tracking.test.js",
         "tests/consumables.test.js",
@@ -857,6 +867,8 @@
         "tests/abyss3-branching.test.js",
         "tests/adventure-world4-highlevel.test.js",
         "tests/adventure-world4-story-boss-dungeon.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-recovery.test.js",
         "tests/ch3-forgotten-ruins.test.js",
         "tests/combat3-battle-groups.test.js",
         "tests/core-loop-clr1.test.js",
@@ -1024,13 +1036,19 @@
         "js/patches/world2Core.js",
         "js/patches/worldClimate.js",
         "js/patches/worldMapUi.js",
+        "js/screens/autoPlay.js",
+        "js/screens/autoRecovery.js",
+        "js/screens/autoRewards.js",
         "js/screens/chapterSelect.js",
         "js/screens/stageSelect.js",
         "js/state.js",
+        "scripts/auto-audit.mjs",
         "scripts/enemy2-e0-audit.js",
         "tests/abyss3-branching.test.js",
         "tests/adventure-world4-highlevel.test.js",
         "tests/adventure-world4-story-boss-dungeon.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-recovery.test.js",
         "tests/ch3-forgotten-ruins.test.js",
         "tests/combat3-battle-groups.test.js",
         "tests/core-loop-clr1.test.js",
@@ -1750,6 +1768,7 @@
         "js/data/enemyCombatPhase9.js",
         "js/data/enemyLevel.js",
         "js/data/enemyRankVariants2.js",
+        "js/data/enemyStoryHealing.js",
         "js/data/globalEnemySpecies.js",
         "js/data/mutations.js",
         "js/data/nemesis3.js",
@@ -2279,6 +2298,7 @@
         "js/patches/uniqueTrialFoundation.js",
         "js/patches/uniqueTrialUi.js",
         "js/patches/weaponInstanceFoundation.js",
+        "js/screens/autoRewards.js",
         "js/screens/blacksmith.js",
         "js/screens/equipment.js",
         "js/screens/equipment4.js",
@@ -2700,6 +2720,7 @@
       "dependents": [
         "adventure4",
         "tests",
+        "tooling",
         "ui",
         "world"
       ],
@@ -2737,6 +2758,7 @@
         "js/patches/settlementUi.js",
         "js/patches/worldClimate.js",
         "js/patches/worldMapUi.js",
+        "scripts/auto-audit.mjs",
         "tests/adventure-world4-w30-w32.test.js",
         "tests/ch1-rumor-threads.test.js",
         "tests/core-loop-clr11.test.js",
@@ -3147,7 +3169,8 @@
         "runes",
         "screens",
         "settlement",
-        "tests"
+        "tests",
+        "tooling"
       ],
       "importers": [
         "js/battleEngine.js",
@@ -3182,6 +3205,7 @@
         "js/screens/blacksmith.js",
         "js/screens/stageSelect.js",
         "js/state.js",
+        "scripts/auto-audit.mjs",
         "tests/balance-audit-2.test.js",
         "tests/boss-companion-simulation.test.js",
         "tests/gearScaling.test.js",
@@ -3521,6 +3545,10 @@
         "renderer"
       ],
       "files": [
+        "js/screens/autoPlay.js",
+        "js/screens/autoRecovery.js",
+        "js/screens/autoRewards.js",
+        "js/screens/autoTactics.js",
         "js/screens/blacksmith.js",
         "js/screens/chapterSelect.js",
         "js/screens/equipment.js",
@@ -3541,6 +3569,10 @@
         "js/screens/weaponCodex.js"
       ],
       "tests": [
+        "tests/auto-play.test.js",
+        "tests/auto-recovery.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-tactics.test.js",
         "tests/rift-entry.test.js"
       ],
       "docs": [
@@ -3573,6 +3605,7 @@
         "runes",
         "story-canon",
         "tests",
+        "tooling",
         "ui",
         "world"
       ],
@@ -3611,8 +3644,15 @@
         "js/patches/systemDeepeningPackB.js",
         "js/patches/uiFoundationBootstrap.js",
         "js/patches/world2Core.js",
+        "js/screens/autoPlay.js",
         "js/screens/equipmentFusion.js",
         "js/screens/jobsPhase8.js",
+        "js/screens/textBattle.js",
+        "scripts/auto-audit.mjs",
+        "tests/auto-play.test.js",
+        "tests/auto-recovery.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-tactics.test.js",
         "tests/rift-entry.test.js"
       ]
     },
@@ -3648,6 +3688,11 @@
         "tests/adventure-world4-ui-foundation.test.js",
         "tests/adventure-world4-w30-w32.test.js",
         "tests/archaeology.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-recovery.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-runtime.test.js",
+        "tests/auto-tactics.test.js",
         "tests/awakening3-imprints.test.js",
         "tests/awakening3-milestones.test.js",
         "tests/awakeningV2.test.js",
@@ -4023,6 +4068,11 @@
         "tests/adventure-world4-ui-foundation.test.js",
         "tests/adventure-world4-w30-w32.test.js",
         "tests/archaeology.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-recovery.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-runtime.test.js",
+        "tests/auto-tactics.test.js",
         "tests/awakening3-imprints.test.js",
         "tests/awakening3-milestones.test.js",
         "tests/awakeningV2.test.js",
@@ -4580,6 +4630,9 @@
         ".github/workflows/test.yml",
         "dev",
         "package.json",
+        "scripts/auto-audit.mjs",
+        "scripts/auto-runtime-audit.mjs",
+        "scripts/campaign.mjs",
         "scripts/deep-survey-acceptance.js",
         "scripts/dev/authority.mjs",
         "scripts/dev/check.mjs",
@@ -4626,11 +4679,15 @@
       ],
       "dependsOn": [
         "abyss",
+        "balance",
         "chapters",
         "combat",
         "enemies",
+        "engine",
         "equipment",
-        "progression"
+        "progression",
+        "screens",
+        "settlement"
       ],
       "dependents": [
         "tests"
@@ -4700,6 +4757,9 @@
         "tests/adventure-world4-scenes.test.js",
         "tests/adventure-world4-session.test.js",
         "tests/archaeology.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-tactics.test.js",
         "tests/c1-job-identity-migration.test.js",
         "tests/codex-endgame-activity-tracking.test.js",
         "tests/consumables.test.js",
@@ -4790,6 +4850,10 @@
         "tests/adventure-world4-session.test.js",
         "tests/adventure-world4-story-boss-dungeon.test.js",
         "tests/archaeology.test.js",
+        "tests/auto-play.test.js",
+        "tests/auto-recovery.test.js",
+        "tests/auto-rewards.test.js",
+        "tests/auto-tactics.test.js",
         "tests/ch3-forgotten-ruins.test.js",
         "tests/codex-endgame-activity-tracking.test.js",
         "tests/combat3-battle-groups.test.js",
@@ -4909,6 +4973,8 @@
         "screens"
       ],
       "relatedTests": [
+        "tests/auto-play.test.js",
+        "tests/auto-tactics.test.js",
         "tests/c1-job-identity-migration.test.js",
         "tests/consumables.test.js",
         "tests/enemy-zero-hp-death-invariant.test.js",
@@ -4959,6 +5025,8 @@
         "equipment"
       ],
       "relatedTests": [
+        "tests/auto-play.test.js",
+        "tests/auto-tactics.test.js",
         "tests/c1-job-identity-migration.test.js",
         "tests/consumables.test.js",
         "tests/enemy-zero-hp-death-invariant.test.js",
@@ -5741,6 +5809,9 @@
     "js/patches/worldMapUi.js",
     "js/patches/worldTierRuntime.js",
     "js/screens/abyss.js",
+    "js/screens/autoPlay.js",
+    "js/screens/autoRewards.js",
+    "js/screens/autoTactics.js",
     "js/screens/blacksmith.js",
     "js/screens/chapterSelect.js",
     "js/screens/equipment.js",
@@ -5754,6 +5825,8 @@
     "js/screens/stageSelect.js",
     "js/screens/status.js",
     "js/state.js",
+    "scripts/auto-runtime-audit.mjs",
+    "scripts/campaign.mjs",
     "scripts/dev/map.mjs",
     "scripts/dev/saveCheck.mjs",
     "scripts/dev/smoke.mjs",
@@ -5775,6 +5848,8 @@
     "tests/adventure-world4-scenes.test.js",
     "tests/adventure-world4-session.test.js",
     "tests/archaeology.test.js",
+    "tests/auto-play.test.js",
+    "tests/auto-rewards.test.js",
     "tests/c1-job-identity-migration.test.js",
     "tests/codex-endgame-activity-tracking.test.js",
     "tests/companion-regressions.test.js",

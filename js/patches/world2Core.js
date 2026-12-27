@@ -109,8 +109,8 @@ state.rollWorld2ClearRewards=function(stage,{rng=Math.random}={}){
 };
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function(stageId,onEnd,blessingId){
+TextBattleScreen.prototype.start=function(stageId,onEnd,blessingId,...launchArgs){
   const keyPrefix='secret-worldkey-';
   if(String(stageId).startsWith(keyPrefix)){const typeId=String(stageId).slice(keyPrefix.length),use=state.world2UseKey?.(typeId);if(!use?.ok){queueMicrotask(()=>onEnd?.({cleared:false,retreated:true,keyMissing:true,rewards:{gold:0,exp:0}}));return;}}
-  return previousStart.call(this,stageId,result=>{if(result?.cleared&&!result.retreated)result.world2=state.rollWorld2ClearRewards?.(this.engine?.stage||{id:stageId})||null;onEnd(result);},blessingId);
+  return previousStart.call(this,stageId,result=>{if(result?.cleared&&!result.retreated)result.world2=state.rollWorld2ClearRewards?.(this.engine?.stage||{id:stageId})||null;onEnd(result);},blessingId,...launchArgs);
 };

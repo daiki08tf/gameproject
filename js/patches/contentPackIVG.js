@@ -32,7 +32,7 @@ function grantEvidence(stageId,result){
 state.cp4VolcanoEvidenceProgress=function(){return syncCP4VolcanoEvidence();};
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp4VolcanoEvidenceStart(stageId,onEnd,blessingId){
+TextBattleScreen.prototype.start=function cp4VolcanoEvidenceStart(stageId,onEnd,blessingId,...launchArgs){
   const wrappedOnEnd=(result)=>{
     const granted=grantEvidence(stageId,result);
     if(granted){
@@ -41,5 +41,5 @@ TextBattleScreen.prototype.start=function cp4VolcanoEvidenceStart(stageId,onEnd,
     }
     return onEnd?.(result);
   };
-  return previousStart.call(this,stageId,wrappedOnEnd,blessingId);
+  return previousStart.call(this,stageId,wrappedOnEnd,blessingId,...launchArgs);
 };

@@ -1,3 +1,4 @@
+import { storyHealing } from '../data/enemyStoryHealing.js';
 /* Enemy 3.0 B4 — generic Elite affix runtime. */
 import { BattleEngine } from '../battleEngine.js';
 import { assignEnemy3EliteAffix,enemy3EliteStatMultiplier,enemy3EliteRegenAmount } from '../data/enemy3EliteAffixes.js';
@@ -30,7 +31,7 @@ if(!proto[TURN_MARK]){
   const originalTurn=proto.performEnemyTurn;
   proto.performEnemyTurn=function(enemy){
     if(enemy?.enemy3EliteAffixId==='regenerating'&&!enemy.dead){
-      const amount=enemy3EliteRegenAmount(enemy);
+      const amount=storyHealing(this,enemy,enemy3EliteRegenAmount(enemy));
       if(amount>0){enemy.hp+=amount;enemy._enemy3LastEliteRegen=amount;}
     }
     const result=originalTurn.call(this,enemy);

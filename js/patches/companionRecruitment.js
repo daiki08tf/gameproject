@@ -129,5 +129,5 @@ function announceRecruit(result) {
   }
 }
 
-const originalStart=TextBattleScreen.prototype.start;TextBattleScreen.prototype.start=function(stageId,onEnd,blessingId){const wrapped=result=>{if(result?.cleared&&result.recruitCandidate){const recruitResult=resolveRecruitCandidate(result.recruitCandidate);result.recruitResult=recruitResult;announceRecruit(recruitResult);}onEnd(result);};return originalStart.call(this,stageId,wrapped,blessingId);};
+const originalStart=TextBattleScreen.prototype.start;TextBattleScreen.prototype.start=function(stageId,onEnd,blessingId,...launchArgs){const wrapped=result=>{if(result?.cleared&&result.recruitCandidate){const recruitResult=resolveRecruitCandidate(result.recruitCandidate);result.recruitResult=recruitResult;announceRecruit(recruitResult);}onEnd(result);};return originalStart.call(this,stageId,wrapped,blessingId,...launchArgs);};
 export {rollRecruitCandidate,RECRUIT_SPECIES_BY_ENEMY_TYPE,applyTalentFloor,resolveRecruitCandidate};

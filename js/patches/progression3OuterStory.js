@@ -4,7 +4,7 @@
    Ch16–20 runtime progression ends at Lv3,000. Ch21+ Story was authored
    later from multiple raw level bands, so this bridge keeps the live curve
    continuous. Abyss 1F stays at its canonical Lv3,000 Ch20 fork while the
-   outer Story continues in parallel, now through Ch36 / Lv11,200.
+   outer Story continues in parallel, now through Ch48 / Lv24,800.
    ============================================================ */
 import './progression3StoryExpansion.js';
 import { state } from '../state.js';
@@ -29,6 +29,11 @@ export const OUTER_STORY_LEVEL_ROADMAP = Object.freeze([
   { chapter:34, min:9400, max:10000, oldMin:9400, oldMax:10000 },
   { chapter:35, min:10000, max:10600, oldMin:10000, oldMax:10600 },
   { chapter:36, min:10600, max:11200, oldMin:10600, oldMax:11200 },
+  // Later chapters already use their intended levels. Only the EXP budget changes.
+  ...CHAPTERS.filter(c=>/^ch(3[7-9]|4[0-8])$/.test(c.id)).map(c=>{
+    const min=c.stages[0].recLevel, max=finalStageOf(c).recLevel;
+    return {chapter:c.num,min,max,oldMin:min,oldMax:max};
+  }),
 ]);
 
 const ONE_PASS_TARGET_SHARE=0.82;

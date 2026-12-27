@@ -15,6 +15,7 @@
  * bounty / branch — には適用しない。エリート番人は撃破報酬も2.5倍なので
  * 「関門は周回先としても旨味がある」構造になる。
  */
+import { state } from '../state.js';
 import { BattleEngine } from '../battleEngine.js';
 import { ENEMY_TYPES } from '../data/enemies.js';
 import { ABYSS_EXPANSION_LAYER, PACING_WALL_LAYER } from '../data/balance.js';
@@ -57,9 +58,26 @@ function applyGuardElite(enemy, atkExtra = 1) {
   enemy.pacingGuard = true;
 }
 
+// The first two story fights precede meaningful gear choices. Apply once
+// per encounter spawn, after Combat 3 scaling. Keep all loot and XP intact.
+const onboarding = new Map([
+  ['1-1', {hp:0.50, atk:0.70}],
+  ['1-2', {hp:0.85, atk:0.90}],
+]);
+function easeOpening(engine,enemy) {
+  const stage = engine.stage;
+  const tuning = onboarding.get(stage?.id);
+  if (!tuning || engine.chapter?.id !== 'ch1' || stage.hunt || stage.isAbyss ||
+      stage.branch || stage.isRift || stage.cursed || enemy.boss ||
+      state.isStageCleared(stage.id) || (engine.worldTier?.rank ?? 0) > 0) return;
+  enemy.maxHp = enemy.hp = Math.max(1, Math.round(enemy.hp * tuning.hp));
+  enemy.atk = Math.max(1, Math.round(enemy.atk * tuning.atk));
+}
+
 const originalSpawn = BattleEngine.prototype._spawnEnemy;
 BattleEngine.prototype._spawnEnemy = function (type) {
   const enemy = originalSpawn.call(this, type);
+  if (enemy) easeOpening(this,enemy);
   if (!enemy || !isCheckpointStage(this)) return enemy;
   const t = ENEMY_TYPES[type];
   if (enemy.boss) {
@@ -67,6 +85,17 @@ BattleEngine.prototype._spawnEnemy = function (type) {
     enemy.atk = Math.round(enemy.atk * (isMid ? PACING_WALL_LAYER.MIDBOSS_ATK_MULT : PACING_WALL_LAYER.BOSS_ATK_MULT));
     const hp = Math.round(enemy.hp * (isMid ? PACING_WALL_LAYER.MIDBOSS_HP_MULT : PACING_WALL_LAYER.BOSS_HP_MULT));
     enemy.hp = enemy.maxHp = hp;
+    // Keep the fifth chapter's preceding checkpoint meaningful. Later milestones
+    // gain staying power as weapon growth accelerates.
+    const ch = Number(this.chapter.id.slice(2));
+    if (this.stage.boss && !this.stage.hunt && !this.stage.cursed &&
+        !(this.worldTier?.rank > 0) && !state.isStageCleared(this.stage.id)) {
+      const milestone = ch >= 10 && (ch % 5 === 0 || ch === 48);
+      const life = ch === 5 ? 0.90 : milestone ? 1.30 + (ch - 10) * 0.025 + Math.max(0,ch - 20) * 0.085 : 1;
+      const attack = ch === 5 ? 0.92 : milestone ? (ch >= 25 ? 1.29 : 1.12) : 1;
+      enemy.hp = enemy.maxHp = Math.max(1, Math.round(hp * life));
+      enemy.atk = Math.max(1, Math.round(enemy.atk * attack));
+    }
     return enemy;
   }
   // 番人：残りの遭遇キューがBoss系のみ = 現在のグループが最後の

@@ -194,6 +194,7 @@ export function renderStageSelect(chapterIndex, onPick) {
     }
     const card = document.createElement('div');
     card.className = 'stage-card' + (stage.boss ? ' boss' : '') + (stage.branch ? ' branch' : '') + (stage.bounty ? ' bounty' : '');
+    card.dataset.stageId = stage.id;
     const sub = stage.bounty ? `${stage.bountyRank}級賞金首 / 推奨Lv ${stage.recLevel}` : `推奨Lv ${stage.recLevel}`;
     card.innerHTML = `<div><div class="name">${stage.name}</div><div class="rec">${sub}</div></div><div class="cleared">${cleared ? 'CLEAR・巡回' : stage.boss ? 'BOSS' : ''}</div>`;
     // クリア済みStageの再挑戦＝Hunt（巡回）：エリート出現＋ドロップ倍率UP。

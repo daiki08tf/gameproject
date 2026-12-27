@@ -29,6 +29,10 @@ export function gearStatMult(stat, num) {
   const rate = GEAR_OFFENSE_STATS.has(stat)
     ? EQUIPMENT_LAYER.GEAR_OFF_LATE_RATE
     : EQUIPMENT_LAYER.GEAR_DEF_LATE_RATE;
+  // Let late weapons grow closer to boss HP while keeping every earlier item intact.
+  if (num > 30 && GEAR_OFFENSE_STATS.has(stat)) {
+    return chapterMult(pivot) * Math.pow(rate, 30 - pivot) * Math.pow(1.245, num - 30);
+  }
   return chapterMult(pivot) * Math.pow(rate, num - pivot);
 }
 
@@ -145,6 +149,8 @@ export const ACCESSORY_ARCHETYPES = {
 };
 
 export const EFFECTS = {
+  reaction: { name: '残響反撃', trigger: 'onHurt', chance: 0.25, kind: 'counter', power: 0.6, desc: '被弾時25%でATKの60%の反撃ダメージ' },
+  guard: { name: '観測の守り', trigger: 'onHurt', chance: 0.2, kind: 'guardianHeal', power: 0.03, desc: '被弾時20%で最大HPの3%を回復' },
   burn: { name: '灼熱の一撃', trigger: 'onHit', chance: 0.25, kind: 'burnDamage', power: 0.3, desc: '通常攻撃時25%でATKの30%の追加炎ダメージ' },
   lifesteal: { name: '吸血の加護', trigger: 'onHit', chance: 1.0, kind: 'lifesteal', power: 0.08, desc: '与えたダメージの8%をHP回復' },
   counter: { name: '反撃の魂', trigger: 'onHurt', chance: 0.3, kind: 'counter', power: 0.5, desc: '被弾時30%でATKの50%の反撃ダメージ' },

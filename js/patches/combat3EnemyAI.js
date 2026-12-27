@@ -1,3 +1,4 @@
+import { storyHealing } from '../data/enemyStoryHealing.js';
 import { BattleEngine } from '../battleEngine.js';
 import { state } from '../state.js';
 import { enemyCombatProfile, enemyRole } from '../data/enemyCombat3.js';
@@ -57,7 +58,13 @@ function performSkill(engine,enemy,skill){
     case 'guardAll': result=doHit(engine,enemy,skill,.72);buffAll(engine,'def',skill.defPct,skill.turns);result.allyBuff={stat:'def',pct:skill.defPct};break;
     case 'hasteAll': result=doHit(engine,enemy,skill,.72);buffAll(engine,'spd',skill.spdPct,skill.turns);result.allyBuff={stat:'spd',pct:skill.spdPct};break;
     case 'healAlly': {
-      const target=lowestInjured(engine);result=doHit(engine,enemy,skill,.68);if(target){const amount=Math.max(1,Math.round(target.maxHp*skill.healPct));target.hp=Math.min(target.maxHp,target.hp+amount);result.allyHeal={name:target.name,amount};}break;
+      const target=lowestInjured(engine);result=doHit(engine,enemy,skill,.68);if(target && !target.dead){
+        const amount=storyHealing(engine,target,Math.max(1,Math.round(target.maxHp*skill.healPct)));
+        if(amount>0){
+          target.hp=Math.min(target.maxHp,target.hp+amount);
+          result.allyHeal={name:target.name,amount};
+        }
+      }break;
     }
     case 'mpDrain': result=doHit(engine,enemy,skill,.78);{const amount=Math.min(engine.player.mp,Math.max(1,Math.round(engine.player.maxMp*skill.mpPct)));engine.player.mp-=amount;result.mpDrained=amount;}break;
     case 'slow': result=doHit(engine,enemy,skill,.82);engine._setBuff('spd',-skill.power,skill.turns);result.playerDebuff={stat:'spd',pct:skill.power};break;

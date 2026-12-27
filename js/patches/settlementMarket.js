@@ -16,3 +16,40 @@ state.secureSettlementTradeRoute=function(id){const route=TRADE_ROUTES.find(x=>x
 state.settlementMarketOffers=function(){const c=context(),m=marketMeta(),favored=this.settlementPolicyBias?.('market')===1;return MARKET_OFFERS.map(offer=>{const bought=Math.max(0,Math.floor(m.purchases[offer.id]||0)),available=marketOfferAvailable(offer,c)&&bought<offer.stock;return{...offer,bought,remaining:Math.max(0,offer.stock-bought),unlocked:marketOfferAvailable(offer,c),affordable:available&&marketCanPay(offer.cost,c),policyFavored:favored};}).sort((a,b)=>favored?Number(b.affordable)-Number(a.affordable)||Number(b.unlocked)-Number(a.unlocked):0);};
 state.buySettlementMarketOffer=function(id){const offer=MARKET_OFFERS.find(x=>x.id===id);if(!offer)return{ok:false,reason:'unknown'};const c=context(),m=marketMeta(),bought=Math.max(0,Math.floor(m.purchases[id]||0));if(!marketOfferAvailable(offer,c))return{ok:false,reason:'route'};if(bought>=offer.stock)return{ok:false,reason:'stock'};if(!marketCanPay(offer.cost,c))return{ok:false,reason:'cost'};spend(offer.cost);grant(offer.reward);m.purchases[id]=bought+1;this.recordSettlementFactionActivity?.('guild',1);this.save();return{ok:true,offer};};
 state.settlementBlackMarket=function(){const c=context();return{...BLACK_MARKET,discovered:tradeRequirementMet(BLACK_MARKET.discover,c)};};
+
+// Each ordinary repeat win authorizes one optional conversion. Keep it separate
+// from drop multipliers so a trade always pays exactly the advertised amount.
+const orders = [
+  { stage:'30-8', name:'遺構の修復', cost:{wood:600,ore:150,hide:150}, stones:8 },
+  { stage:'40-8', name:'深層の採掘', cost:{wood:200,ore:400,hide:200}, stones:10 },
+  { stage:'48-8', name:'境界の調査', cost:{wood:300,ore:150,hide:600}, stones:12 },
+];
+function credits(){
+  const meta=marketMeta();
+  return meta.bossOrders ??= {};
+}
+state.creditBossOrder=function(stage){
+  if(!orders.some(o=>o.stage===stage)||!this.isStageCleared(stage))return false;
+  const book=credits();
+  book[stage]=(Number.isSafeInteger(book[stage])?book[stage]:0)+1;
+  this.save();
+  return true;
+};
+state.bossOrders=function(){
+  const have=this.data.settlementMaterials||{};
+  return orders.map(o=>{
+    const left=credits()[o.stage]||0;
+    const affordable=Object.entries(o.cost).every(([k,n])=>Number.isFinite(have[k])&&have[k]>=n);
+    return {...o,cost:{...o.cost},left,ready:this.settlementMarket2Unlocked()&&left>0&&affordable};
+  });
+};
+state.fulfillBossOrder=function(stage){
+  const order=this.bossOrders().find(o=>o.stage===stage);
+  if(!order?.ready)return false;
+  const have=this.data.settlementMaterials;
+  for(const [k,n] of Object.entries(order.cost))have[k]-=n;
+  have.veilstone=(have.veilstone||0)+order.stones;
+  credits()[stage]--;
+  this.save();
+  return true;
+};

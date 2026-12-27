@@ -1,3 +1,4 @@
+import { storyHealing } from '../data/enemyStoryHealing.js';
 /* Enemy 3.0 B5 — Rare-only behavior runtime. */
 import { BattleEngine } from '../battleEngine.js';
 import { assignEnemy3RareBehavior,enemy3RareStatMultiplier,enemy3RareLeechAmount } from '../data/enemy3RareBehaviors.js';
@@ -32,7 +33,7 @@ if(!proto[TURN_MARK]){
     const result=originalTurn.call(this,enemy);
     if(enemy?.enemy3RareBehavior){
       if(result&&!result.evaded){
-        const amount=enemy3RareLeechAmount(enemy,result.damage);
+        const amount=storyHealing(this,enemy,enemy3RareLeechAmount(enemy,result.damage));
         if(amount>0){enemy.hp+=amount;result.rareBehaviorHeal=amount;}
       }
       if(result)result.rareBehavior={id:enemy.enemy3RareBehavior.id,name:enemy.enemy3RareBehavior.name};

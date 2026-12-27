@@ -55,7 +55,7 @@ test('CP4-3 does not chain directly into CP4-2 first contact in the same start',
   const beforeIndex=runtime.indexOf('const before=cp4BranchSightProgress');
   const wrappedIndex=runtime.indexOf('const wrappedOnEnd=(result)=>');
   const recordIndex=runtime.lastIndexOf('recordAwakening(stageId,wasReady,result)');
-  const callIndex=runtime.indexOf('previousStart.call(this,stageId,wrappedOnEnd,blessingId)');
+  const callIndex=runtime.indexOf('previousStart.call(this,stageId,wrappedOnEnd,blessingId,...launchArgs)');
   // CLR-8: readiness (`wasReady`) must be snapshotted before the battle
   // actually starts, and recordAwakening can only run from inside the
   // wrapped onEnd callback that TextBattleScreen invokes when the battle

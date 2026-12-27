@@ -40,7 +40,7 @@ test('CLR-8 records all CP4 core discoveries from battle-end callbacks only afte
   assert.match(c,/function recordAwakening\(stageId,wasReady,result\)[\s\S]*if\(!wasReady\|\|!result\?\.cleared\)return null;/);
   for(const src of [a,b,c]){
     assert.match(src,/const wrappedOnEnd=\(result\)=>/);
-    assert.match(src,/previousStart\.call\(this,stageId,wrappedOnEnd,blessingId\)/);
+    assert.match(src,/previousStart\.call\(this,stageId,wrappedOnEnd,blessingId,\.\.\.launchArgs\)/);
   }
 });
 

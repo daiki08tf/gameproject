@@ -44,7 +44,7 @@ if(state.rumorNotebook&&!state.rumorNotebook.__cp4c){
 }
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp4BranchSightStart(stageId,onEnd,blessingId){
+TextBattleScreen.prototype.start=function cp4BranchSightStart(stageId,onEnd,blessingId,...launchArgs){
   const before=cp4BranchSightProgress({discoveries:world().discoveries});
   const wasReady=before.ready&&before.nextStageId===stageId;
   const wrappedOnEnd=(result)=>{
@@ -61,7 +61,7 @@ TextBattleScreen.prototype.start=function cp4BranchSightStart(stageId,onEnd,bles
     }
     return onEnd?.(result);
   };
-  return previousStart.call(this,stageId,wrappedOnEnd,blessingId);
+  return previousStart.call(this,stageId,wrappedOnEnd,blessingId,...launchArgs);
 };
 
 syncCP4BranchSight();

@@ -48,7 +48,7 @@ function eligibleBosses(stageId){
 }
 
 const previousStart=TextBattleScreen.prototype.start;
-TextBattleScreen.prototype.start=function cp2CDStart(stageId,onEnd,blessingId){
+TextBattleScreen.prototype.start=function cp2CDStart(stageId,onEnd,blessingId,...launchArgs){
   const wrappedEnd=(result)=>{
     if(result?.cleared&&this._cp2CDBosses?.length){
       for(const bossId of this._cp2CDBosses){
@@ -69,7 +69,7 @@ TextBattleScreen.prototype.start=function cp2CDStart(stageId,onEnd,blessingId){
     }
     return onEnd?.(result);
   };
-  const out=previousStart.call(this,stageId,wrappedEnd,blessingId);
+  const out=previousStart.call(this,stageId,wrappedEnd,blessingId,...launchArgs);
   const list=eligibleBosses(stageId);this._cp2CDBosses=[];
   for(const [bossId,def] of list){
     registerBoss(bossId,def);if(!ENEMY_TYPES[bossId])continue;

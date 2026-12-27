@@ -32,10 +32,14 @@ function allKnownStages(){
   return out;
 }
 function cleanName(v=''){return String(v).replace(/^[\s\p{Extended_Pictographic}◇◆🔀🎯👑🚪✦🔒]+/u,'').trim();}
-function stageFromCard(card){
+export function stageFromCard(card){
+  if (card.classList?.contains('locked') || card.dataset?.stageState==='locked') return null;
+  const id=card.dataset?.stageId;
+  if(id) return allKnownStages().find(s=>s.id===id)||null;
   const name=cleanName(card.querySelector('.name')?.textContent||'');
   if(!name)return null;
-  return allKnownStages().find(s=>name.includes(s.name)||s.name.includes(name))||null;
+  const exact=allKnownStages().filter(s=>s.name===name);
+  return exact.length===1 ? exact[0] : null;
 }
 function nextGoal(){
   const session=state.adventure4Session?.();
