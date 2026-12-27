@@ -1,6 +1,7 @@
 /* v7.0 — one compact project board per selected chapter, or the settlement
    overview. User-facing state is rendered from the runtime, never DOM counters. */
 import {state} from '../state.js';
+import {regionalRumorSmalltalk} from '../data/regionalRumors.js';
 import {getItem} from '../data/equipment.js';
 import {REGIONAL_DEVELOPMENT_RANKS} from '../data/regionalDevelopment.js';
 import {REGIONAL_INDUSTRY_GOODS} from '../data/regionalIndustry.js';
@@ -40,7 +41,7 @@ export function renderRegionalDevelopmentBoard(root,chapter=null,{onChange}={}){
     const n=central?selectedChapter:chapter,s=state.regionalDevelopmentStatus(n);if(!s)return;
     if(!central)summary.textContent='地域開拓・名声 '+s.rankName+' ／ 名声 '+s.reputation;
     line(content,s.region.theme+' ／ '+s.rankName+' Lv.'+s.rank+'/5 ／ 名声 '+s.reputation+'/'+s.maxReputation);
-    line(content,'名声は本編・探索・依頼・装備収集・仲間・強敵・遠征・交易・地域産業の実績から算出します。名声は消費せず、過去の実績も反映されます。');
+    line(content,'名声は本編・探索・依頼・装備収集・仲間・強敵・遠征・交易・地域産業・噂の実績から算出します。名声は消費せず、過去の実績も反映されます。');
     const reputation=add(content,'details');add(reputation,'summary','名声の内訳');
     for(const r of s.categories)line(reputation,r.label+' '+r.points+'/'+r.max);
     if(message)line(content,message);
@@ -68,6 +69,9 @@ export function renderRegionalDevelopmentBoard(root,chapter=null,{onChange}={}){
       const c=card(residents,person.joined?person.fullName:person.role+'（Lv.'+person.rank+'で来訪）');
       if(!person.joined)continue;
       line(c,person.dialogue);
+      btn(c,'地域の噂を聞く',true,()=>state.openHearingDialog?.({regionalChapter:n,speakerName:person.fullName}));
+      const chatter=regionalRumorSmalltalk(n,person.id),chat=line(c,'');let chatIndex=0;chat.setAttribute('aria-live','polite');
+      btn(c,'雑談する',chatter.length>0,()=>{chat.textContent=chatter[chatIndex++%chatter.length];});
       for(const service of s.services.filter(x=>x.resident===person.id)){
         const sc=card(c,service.name+' ／ 利用権 '+service.credits+'回');
         line(sc,'解禁：地域Lv.'+service.rank+' ／ 利用権：'+creditLabels[service.credit]+' ／ 利用済 '+service.purchased+'回');

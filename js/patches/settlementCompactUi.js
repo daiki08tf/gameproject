@@ -42,6 +42,7 @@ const TABS = [
 const SELECTOR_TAB = [
   ['[data-settlement-era]', 'base'],
   ['[data-regional-development]', 'base'],
+  ['[data-regional-rumor-board]', 'base'],
   ['[data-settlement-area]', 'base'],
   ['[data-settlement-residents]', 'base'],
   ['[data-settlement-ranch3]', 'base'],

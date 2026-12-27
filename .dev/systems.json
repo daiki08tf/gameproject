@@ -397,7 +397,10 @@
         "js/patches/rumorNetwork",
         "js/data/session8Locations",
         "js/patches/session8World",
-        "js/patches/rumorHearing"
+        "js/patches/rumorHearing",
+        "js/data/regionalRumors.js",
+        "js/patches/regionalRumorRuntime.js",
+        "js/screens/regionalRumorBoard.js"
       ],
       "docs": [
         "OBSERVED_BRANCHES_MULTIVERSE_ROADMAP.md",

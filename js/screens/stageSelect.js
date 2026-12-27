@@ -1,3 +1,4 @@
+import {renderRegionalRumorBoard} from './regionalRumorBoard.js';
 import { CHAPTERS, trailView, finalStageOf } from '../data/stages.js';
 import { getItem, RARITY } from '../data/equipment.js';
 import { regionalLootSources, regionalClearCandidates, regionalLootCount } from '../data/regionalLoot.js';
@@ -70,7 +71,7 @@ function renderWorld2StageSelect(onPick){
     const enter=document.createElement('button');enter.className='btn-main';enter.textContent='挑む';enter.disabled=count<=0;enter.addEventListener('click',ev=>{ev.stopPropagation();Audio_.tap();onPick(stage);});actions.appendChild(enter);
     card.firstElementChild.appendChild(actions);list.appendChild(card);
   }
-  const discoveries=state.world2Discoveries?.()||[];
+  const discoveries=(state.world2Discoveries?.()||[]).filter(d=>!d.regionalRumor);
   if(discoveries.length){
     const h=document.createElement('div');h.className='section-heading';h.textContent='旅で得た縁と手掛かり';list.appendChild(h);
     for(const d of discoveries){
@@ -176,7 +177,7 @@ export function renderStageSelect(chapterIndex, onPick) {
   if (screenEl && screenEl.dataset.chapterNum !== String(chapter.num)) screenEl.dataset.chapterNum = String(chapter.num);
   const list = document.getElementById('stageList');
   list.innerHTML = '';
-  if (/^ch\d+$/.test(chapter.id)){renderRegionalCommissionBoard(list,chapter.num);renderRegionalChallengeBoard(list,chapter,onPick);renderRegionalDevelopmentBoard(list,chapter.num);}
+  if (/^ch\d+$/.test(chapter.id)){renderRegionalCommissionBoard(list,chapter.num);renderRegionalChallengeBoard(list,chapter,onPick);renderRegionalDevelopmentBoard(list,chapter.num);renderRegionalRumorBoard(list,chapter.num);}
   chapter.stages.forEach((stage, stageIndex) => {
     if (!isStageDiscovered(chapter, stage, stageIndex)) return;
     const cleared = state.isStageCleared(stage.id);

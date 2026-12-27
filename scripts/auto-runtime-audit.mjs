@@ -26,6 +26,103 @@ const {session,handleGear}=await import('../js/screens/autoRewards.js');
 const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
+
+if(process.argv.includes('--regional-rumors')){
+  const {REGIONAL_RUMORS:R,regionalRumorsForChapter,regionalRumorSmalltalk}=await import('../js/data/regionalRumors.js');
+  const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');
+  const {regionalChallengesForChapter}=await import('../js/data/regionalChallenges.js');
+  const {renderRegionalRumorBoard}=await import('../js/screens/regionalRumorBoard.js');
+  assert.equal(R.length,384);assert.equal(new Set(R.map(x=>x.recordId)).size,384);
+  const chatter=Array.from({length:48},(_,i)=>['guide','merchant','artisan'].flatMap(role=>regionalRumorSmalltalk(i+1,role))).flat();
+  assert.equal(chatter.length,432);assert.ok(chatter.every(x=>typeof x==='string'&&x.length>10));
+  assert.equal(R.flatMap(x=>[...x.shared,...x.branches.flatMap(b=>b.entries)]).length,3456);
+  assert.ok(R.every(d=>d.shared.length===3&&d.branches.length===2&&d.branches.every(b=>b.entries.length===3)&&d.branches[0].goal.key!==d.branches[1].goal.key));
+  assert.ok(R.every(d=>!JSON.stringify(d).includes('undefined')));
+  const row=(n,id)=>state.regionalRumorStatus(n).find(r=>r.id===id);
+  function fixture(n){
+    const ch=CHAPTERS.find(x=>x.id==='ch'+n),cid=ch.id;
+    for(const stage of ch.stages.filter(x=>/^\d+-\d+$/.test(x.id)))state.recordStageResult(stage.id,true);
+    state.data.trailJournal={...state.data.trailJournal,[cid]:{clues:3,marks:7,seen:63,last:0,lootMask:63,forgeMask:7,rewardMask:15}};
+    state.data.companionCodex||={};
+    for(const f of [...regionalCompanionRegion(n).wild,...regionalCompanionRegion(n).hybrids])state.data.companionCodex[f.id]={seen:true};
+    state.data.regionalChallengeRecords||={};
+    for(const d of regionalChallengesForChapter(n))state.data.regionalChallengeRecords[d.id]={clears:1};
+    state.data.regionalCommissions={...state.data.regionalCommissions,[cid]:{claims:{survey:true}}};
+    const meta=state.data.settlementBuildings.__settlement3||={};
+    meta.regionalExpeditions={regions:{[cid]:{completed:{gather:1},secured:true}}};
+    (meta.production||={}).regionalIndustry={regions:{[cid]:{levels:{refinery:1},delivered:{supply:1}}}};
+    meta.regionalDevelopment={regions:{[cid]:{projects:{camp:true}}}};
+  }
+  let routes=0;
+  for(let n=1;n<=48;n++)for(const branch of ['a','b']){
+    state.data=JSON.parse(initial);
+    assert.equal(state.regionalRumorStatus(n).filter(x=>x.unlocked).length,0);
+    assert.ok(!state.selectRegionalRumorBranch(n,'ecology',branch).ok);
+    fixture(n);
+    const old=state.rumorNotebook().filter(r=>!r.regionalRumor).map(r=>r.id);
+    const standardQueue=state.unheardRumorLines();
+    assert.ok(standardQueue.every(l=>!l.recordId.startsWith('rumor:regional_')));
+    assert.equal(state.unheardRumorLines({regionalChapter:n}).length,24);
+    for(const d of regionalRumorsForChapter(n)){
+      let r=row(n,d.id);assert.ok(r.unlocked);assert.equal(r.entries.length,3);
+      assert.ok(r.entries.every(e=>!e.heard));assert.ok(!state.selectRegionalRumorBranch(n,d.id,branch).ok);
+      assert.ok(!d.shared.some(e=>e.text===state.data.world2.discoveries[d.recordId].hint));
+      assert.ok(!state.hearRegionalRumorEntry(n,d.id,branch+'_finding').ok);
+      for(const e of d.shared)assert.ok(state.hearRegionalRumorEntry(n,d.id,e.id).ok);
+      r=row(n,d.id);assert.ok(r.canChoose);assert.ok(state.selectRegionalRumorBranch(n,d.id,branch).ok);
+      assert.ok(!state.selectRegionalRumorBranch(n,d.id,branch==='a'?'b':'a').ok);
+      r=row(n,d.id);assert.equal(r.chosen,branch);assert.ok(r.branches.find(b=>b.id===branch).met,JSON.stringify({n,id:d.id,branch,goals:r.branches}));
+      assert.ok(!r.entries.some(e=>e.id.startsWith(branch==='a'?'b_':'a_')));
+      assert.ok(!state.reportRegionalRumor(n,d.id).ok);
+      state.save();state.data=state._load();
+      assert.equal(row(n,d.id).chosen,branch);
+      assert.ok(state.hearRegionalRumorEntry(n,d.id,branch+'_lead').ok);
+      assert.ok(state.hearRegionalRumorEntry(n,d.id,branch+'_finding').ok);
+      assert.ok(row(n,d.id).canReport);
+      const b=r.branches.find(x=>x.id===branch),before=[state.data.gold,state.data.weaponEssence,...Object.keys(b.reward.materials).map(k=>state.data.settlementMaterials?.[k]||0)];
+      const result=state.reportRegionalRumor(n,d.id);assert.ok(result.ok);
+      const after=[state.data.gold,state.data.weaponEssence,...Object.keys(b.reward.materials).map(k=>state.data.settlementMaterials[k])];
+      assert.deepEqual(after.map((v,i)=>v-before[i]),[b.reward.gold,b.reward.essence,...Object.values(b.reward.materials)]);
+      assert.ok(!state.reportRegionalRumor(n,d.id).ok);
+      r=row(n,d.id);assert.equal(r.state,'resolved');assert.equal(r.entries.length,6);assert.ok(r.entries.every(e=>e.heard));
+      assert.equal(result.ending,d.branches.find(x=>x.id===branch).entries[2].text);routes++;
+    }
+    assert.equal(state.regionalRumorResolvedCount(n),8);
+    const notebookIds=new Set(state.rumorNotebook().map(r=>r.id));assert.ok(old.every(id=>notebookIds.has(id)));
+    assert.equal(state.regionalDevelopmentStatus(n).categories.find(x=>x.id==='rumor').points,16);
+    state.save();state.data=state._load();assert.equal(state.regionalRumorResolvedCount(n),8);
+  }
+  // Fresh progressive unlock, branch objective incomplete, and real UI controls.
+  state.data=JSON.parse(initial);
+  const ch=CHAPTERS.find(x=>x.id==='ch1');
+  state.recordStageResult(ch.stages[0].id,true);
+  assert.equal(state.regionalRumorStatus(1).filter(x=>x.unlocked).length,2);
+  assert.equal(row(1,'ecology').entries.length,2);
+  state.recordStageResult(ch.stages[1].id,true);
+  assert.equal(row(1,'ecology').entries.length,3);
+  function node(tag='div'){
+    const e={tag,children:[],style:{},dataset:{},value:'',textContent:'',listeners:{},
+      appendChild(x){this.children.push(x);return x;},setAttribute(){},addEventListener(k,fn){this.listeners[k]=fn;}};
+    Object.defineProperty(e,'innerHTML',{set(){e.children=[];}});return e;
+  }
+  const orig=document.createElement;document.createElement=node;
+  const flatten=n=>[n,...n.children.flatMap(flatten)],board=renderRegionalRumorBoard(node(),1),all=()=>flatten(board);
+  board.open=true;board.listeners.toggle();
+  const first=R[0];assert.ok(!all().some(e=>e.textContent===first.shared[0].text));
+  for(let i=0;i<3;i++)all().find(e=>e.textContent==='話を聞く').listeners.click();
+  assert.ok(all().some(e=>e.textContent===first.shared[0].text));
+  all().find(e=>e.textContent===first.branches[0].name+'を選ぶ').listeners.click();
+  assert.equal(row(1,'ecology').chosen,'a');
+  assert.ok(!row(1,'ecology').entries.some(e=>e.id==='a_finding'));
+  assert.ok(!state.reportRegionalRumor(1,'ecology').ok);
+  state.data.companionCodex||={};state.data.companionCodex[regionalCompanionRegion(1).wild[0].id]={seen:true};
+  board.listeners.toggle();
+  assert.ok(row(1,'ecology').entries.some(e=>e.id==='a_finding'));assert.ok(!row(1,'ecology').canReport);
+  document.createElement=orig;
+  console.log('Regional rumor checks passed: 384 threads, 3456 dialogue slots, '+routes+' branch resolutions; hearing, gates, UI, rewards, reputation and reload');
+  process.exit();
+}
+
 if(process.argv.includes('--trails')){
   const {trailView, trailOutcome, finalStageOf}=await import('../js/data/stages.js');
   const {ENEMY_TYPES}=await import('../js/data/enemies.js');

@@ -13,7 +13,7 @@ export function tavernRequestComplete(request,context){return tavernContextValue
 
 export function buildTavernRumors(context={}){
  const rumors=[];
- const notebook=Array.isArray(context.rumorNotebook)?context.rumorNotebook:[];
+ const notebook=Array.isArray(context.rumorNotebook)?context.rumorNotebook.filter(r=>!r?.regionalRumor):[];
  for(const entry of notebook.filter(r=>r?.rumorState==='tracking').slice(0,3))rumors.push({id:`notebook:${entry.rumorId||entry.id}`,kind:'notebook',title:String(entry.name||'追跡中の噂').replace(/^噂：|^秘密連鎖：/,''),text:entry.hint||'酒場で記録を照合している。',source:entry.source||'記録官'});
  const nemesis=context.activeNemesis;
  // 解決済みの正本を読み直すだけ。閲覧済みフラグや報酬を作らない。

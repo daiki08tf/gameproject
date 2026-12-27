@@ -34,10 +34,12 @@ state.isRumorEntryHeard = function isRumorEntryHeard(recordId, entryId) {
 // 「聞ける」噂行の全量: entries を持つ噂（ch1 Threads / S8 Threads 等、
 // 誰かの口から伝わる形のもの）だけが対象。単行の発見記録（entries無し）は
 // 自分で見た記録なので「聞く」対象外 — 噂＝人から聞く、発見＝自分で見る。
-state.unheardRumorLines = function unheardRumorLines() {
+state.unheardRumorLines = function unheardRumorLines({regionalChapter=null,focusRecordId=null}={}) {
   const heard = heardMap();
   const out = [];
-  for (const rec of this.rumorNotebook?.() || []) {
+  for (const rec of (regionalChapter!==null?this.syncRegionalRumors?.(regionalChapter):this.rumorNotebook?.()) || []) {
+    if (rec.regionalRumor&&regionalChapter===null&&rec.id!==focusRecordId) continue;
+    if (focusRecordId&&rec.id!==focusRecordId) continue;
     if (!Array.isArray(rec.entries) || !rec.entries.length) continue;
     for (const e of rec.entries) {
       if (heard[heardKey(rec.id, e.id)]) continue;
@@ -84,9 +86,9 @@ function esc(v) {
 
 /* focusRecordId を渡すとその噂の未聞行だけを再生する。
    speakerName を渡すと住民会話として「その人が伝えた話」に見せる。 */
-export function openHearingDialog({ focusRecordId = null, speakerName = null } = {}) {
+export function openHearingDialog({ focusRecordId = null, speakerName = null, regionalChapter = null } = {}) {
   document.getElementById('rumorHearingOverlay')?.remove();
-  let queue = state.unheardRumorLines();
+  let queue = state.unheardRumorLines({regionalChapter,focusRecordId});
   if (focusRecordId) queue = queue.filter((l) => l.recordId === focusRecordId);
   let heardCount = 0;
 
@@ -117,7 +119,7 @@ export function openHearingDialog({ focusRecordId = null, speakerName = null } =
       card.querySelector('.rumor-hearing-close')?.addEventListener('click', close);
       return;
     }
-    const speaker = speakerName || line.source;
+    const speaker = speakerName && regionalChapter!==null ? speakerName+'（'+line.source+'の話）' : speakerName || line.source;
     card.innerHTML = `
       <div class="forge-card-sub" style="letter-spacing:.15em;opacity:.7;">噂話 ${i + 1}/${queue.length}</div>
       <div class="forge-card-name" style="margin:8px 0;">${esc(speaker)}<span class="forge-card-sub" style="margin-left:8px;">${esc(line.rumorName)}</span></div>

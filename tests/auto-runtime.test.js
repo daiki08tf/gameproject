@@ -72,3 +72,8 @@ test('regional civic development recognizes historical achievements and supports
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-development'],{encoding:'utf8',timeout:120000}),/Regional development checks passed: 48 chapters, 240 projects, 240 rank rewards, 96 fixed civic gear, 144 residents, 240 services, 48 real boss clears/);
 });
+
+test('regional rumor network has all 384 stories, both outcomes, gated hearing and one-time rewards',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-rumors'],{encoding:'utf8',timeout:120000}),/Regional rumor checks passed: 384 threads, 3456 dialogue slots, 768 branch resolutions/);
+});
