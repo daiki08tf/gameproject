@@ -4,13 +4,13 @@
     "generator": "scripts/dev/map.mjs",
     "git": {
       "branch": "main",
-      "head": "b5704c8",
+      "head": "e17e7f7",
       "remote": null
     },
     "fileCounts": {
-      "total": 1149,
-      "code": 992,
-      "tests": 379
+      "total": 1153,
+      "code": 995,
+      "tests": 380
     }
   },
   "systems": [
@@ -3018,6 +3018,7 @@
         "tests/world3-finalization.test.js",
         "tests/world3-realms.test.js",
         "tests/world3-regions.test.js",
+        "tests/worldMap-art.test.js",
         "tests/worldMap-visibility.test.js"
       ],
       "docs": [
@@ -3183,6 +3184,7 @@
         "tests/world3-finalization.test.js",
         "tests/world3-realms.test.js",
         "tests/world3-regions.test.js",
+        "tests/worldMap-art.test.js",
         "tests/worldMap-visibility.test.js"
       ]
     },
@@ -3623,10 +3625,12 @@
         "js/patches/uiFoundationBootstrap.js",
         "js/ui/pixelIcons.js",
         "js/ui/settlementVillageArt.js",
-        "js/ui/uiFoundation.js"
+        "js/ui/uiFoundation.js",
+        "js/ui/worldMapArt.js"
       ],
       "tests": [
-        "tests/settlement-village-ui.test.js"
+        "tests/settlement-village-ui.test.js",
+        "tests/worldMap-art.test.js"
       ],
       "docs": [
         "UI_OVERHAUL_ROADMAP.md",
@@ -3677,7 +3681,8 @@
         "js/screens/equipment.js",
         "js/screens/rebirthModern.js",
         "js/screens/regionalForge.js",
-        "tests/settlement-village-ui.test.js"
+        "tests/settlement-village-ui.test.js",
+        "tests/worldMap-art.test.js"
       ]
     },
     {
@@ -4187,6 +4192,7 @@
         "tests/world3-finalization.test.js",
         "tests/world3-realms.test.js",
         "tests/world3-regions.test.js",
+        "tests/worldMap-art.test.js",
         "tests/worldMap-visibility.test.js"
       ],
       "tests": [
@@ -4568,6 +4574,7 @@
         "tests/world3-finalization.test.js",
         "tests/world3-realms.test.js",
         "tests/world3-regions.test.js",
+        "tests/worldMap-art.test.js",
         "tests/worldMap-visibility.test.js"
       ],
       "docs": [
@@ -4777,6 +4784,7 @@
         ".dev/systems.json",
         ".github/workflows/settlement-village-browser.yml",
         ".github/workflows/test.yml",
+        ".github/workflows/world-map-browser.yml",
         "dev",
         "package.json",
         "scripts/auto-audit.mjs",
@@ -4811,7 +4819,8 @@
         "scripts/session8-scaling-measure.mjs",
         "scripts/settlement-village-browser-smoke.mjs",
         "scripts/uix-emoji-check.js",
-        "scripts/uix-source-audit.js"
+        "scripts/uix-source-audit.js",
+        "scripts/world-map-browser-smoke.mjs"
       ],
       "tests": [
         "tests/dev-infra.test.js",
@@ -5994,6 +6003,7 @@
     "scripts/session7-balance-trinity.mjs",
     "scripts/session8-scaling-measure.mjs",
     "scripts/settlement-village-browser-smoke.mjs",
+    "scripts/world-map-browser-smoke.mjs",
     "tests/adventure-world4-build-expression.test.js",
     "tests/adventure-world4-discoveries.test.js",
     "tests/adventure-world4-event-memory.test.js",

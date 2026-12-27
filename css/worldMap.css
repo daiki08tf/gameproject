@@ -163,3 +163,75 @@
   color: rgba(240,240,245,.75);
 }
 .worldmap-list-details:not([open]) > .stage-list { display: none; }
+
+/* v7.4 — Original pixel atlas. The raster is purely decorative; existing
+   semantic SVG targets, keyboard activation and chapter-card delegation remain. */
+.worldmap-panel {
+  border: 2px solid #766b52;
+  border-radius: 2px;
+  background: #141e29;
+}
+.worldmap-head { padding: 9px 11px; color:#ece2ca; border-bottom-color:#4d514c; }
+.worldmap-region-nav { min-height:48px; background:#1e2934; border-bottom-color:#4d514c; }
+.wm-region-name { flex:1; text-align:center; letter-spacing:.02em; font-size:14px; color:#e9d6ad; }
+.wm-region-btn { border-radius:2px; border-color:#79735e; color:#eae7d8; padding:4px 8px; white-space:nowrap; }
+.worldmap-tools {
+  display:flex; justify-content:space-between; align-items:center; gap:6px;
+  padding:4px 8px; color:#d0ccc0; font-size:11px;
+}
+.worldmap-zoom { display:flex; gap:4px; flex-shrink:0; }
+.worldmap-zoom button {
+  min-height:44px; min-width:44px; padding:4px 9px; border:1px solid #756e5b;
+  border-radius:2px; background:#202a35; color:#d6d6cc; font-weight:700; font-size:12px;
+}
+.worldmap-zoom button[aria-pressed="true"] { background:#bd9d62; color:#172029; border-color:#ead6a0; }
+.worldmap-scroll {
+  max-height: min(60vh, 560px); overflow:auto; overscroll-behavior:contain; background:#18242e;
+  border-block:1px solid #6b6557; scrollbar-color:#82795e #19242e;
+}
+.worldmap-stage { position:relative; isolation:isolate; margin-inline:auto; width:100%; max-width:680px; }
+.worldmap-scroll[data-map-zoom-mode="detail"] .worldmap-stage { width:max(100%, var(--wm-map-width)); max-width:max(680px,var(--wm-map-width)); }
+.worldmap-art { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; pointer-events:none; opacity:0; }
+.worldmap-art-ready .worldmap-art { opacity:1; }
+.worldmap-svg { position:relative; width:100%; height:auto; display:block; overflow:visible; }
+.worldmap-art-ready .wm-node .wm-shape { opacity:0; pointer-events:none; }
+.worldmap-svg .wm-road-base { fill:none; stroke:#27323b; stroke-width:9px; stroke-linecap:square; opacity:.82; }
+.worldmap-svg .wm-road { stroke:#d6b47b; stroke-width:4px; stroke-dasharray:5 6; opacity:.9; stroke-linecap:square; }
+.worldmap-svg .wm-road-branch { stroke:#a5b5ad; stroke-width:3px; stroke-dasharray:3 5; }
+.worldmap-svg .wm-road-base.wm-road-faint { stroke:#202b36; stroke-width:5px; opacity:.75; }
+.worldmap-svg .wm-road.wm-road-faint { stroke:#81939c; stroke-width:3px; opacity:.67; stroke-dasharray:2 8; }
+.wm-focus-frame { fill:transparent; stroke:transparent; stroke-width:2; }
+.wm-node:focus-visible { outline:none; }
+.wm-node:focus-visible .wm-focus-frame, .wm-node:hover .wm-focus-frame { stroke:#f5d89b; stroke-dasharray:4 2; }
+.wm-node:focus-visible .wm-unknown-pin { stroke:#f5d89b; stroke-width:3; }
+.wm-node .wm-state-pin { fill:#aad2bf; stroke:#15242b; stroke-width:2; }
+.wm-node.wm-cleared .wm-state-pin { fill:#a0ad92; }
+.wm-node.wm-next .wm-state-pin { fill:#f5cd72; }
+.wm-node.wm-waiting .wm-state-pin { fill:#a7b7c9; }
+.wm-node.wm-field-locked .wm-state-pin { fill:#e0a170; }
+.wm-node.wm-town .wm-state-pin { fill:#e9d1a0; }
+.wm-node.wm-next { animation:none; }
+.wm-unknown-pin { fill:#243541; stroke:#95a4aa; stroke-width:2; stroke-dasharray:4 3; }
+.wm-unknown-text { fill:#e0dfcf; font-weight:900; font-size:19px; text-anchor:middle; pointer-events:none; }
+.wm-label-link { fill:none; stroke:#b5b6a0; stroke-width:1.5px; opacity:.7; pointer-events:none; }
+.wm-node .wm-label {
+  font-size:17px; font-weight:750; fill:#f6f0d9; stroke:#17222b; stroke-width:5px;
+  stroke-linejoin:round; paint-order:stroke; text-anchor:middle; pointer-events:auto;
+}
+.wm-node.wm-frontier .wm-label,.wm-node.wm-rumored .wm-label { fill:#bac6c7; }
+.wm-rumor-badge .wm-badge-dot { fill:#343a3a; stroke:#c9ac70; stroke-width:2; }
+.wm-rumor-badge.wm-unheard .wm-badge-dot { fill:#835e31; stroke:#efcf8e; animation:none; }
+.worldmap-legend { display:flex; flex-wrap:wrap; gap:7px 12px; padding:8px; font-size:10px; color:#d3cfc1; }
+.worldmap-legend span { display:flex; gap:4px; align-items:center; white-space:nowrap; }
+.worldmap-legend span::before { content:""; display:inline-block; width:9px; height:7px; border:1px solid #121c24; background:#aad2bf; }
+.worldmap-legend .wm-legend-next::before { background:#f5cd72; }
+.worldmap-legend .wm-legend-cleared::before { background:#a0ad92; }
+.worldmap-legend .wm-legend-unknown::before { background:#344653; border:1px dashed #a6b4b5; }
+.worldmap-legend .wm-legend-rumor::before { background:#835e31; border-color:#efcf8e; }
+@media (max-width:380px) { .worldmap-region-nav { gap:4px; padding:4px 6px; } .wm-region-btn { font-size:11px; padding:4px 5px; } }
+/* The full chapter screen must scroll on short phones; a fixed-height map
+   cannot make the original region/stage list unreachable below the fold. */
+#chapterSelectScreen { overflow-y:auto; overflow-x:hidden; }
+#chapterSelectScreen .worldmap-panel,
+#chapterSelectScreen .worldmap-list-details { flex:0 0 auto; min-width:0; }
+#chapterSelectScreen .worldmap-list-details > #chapterList { overflow:visible; }
