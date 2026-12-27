@@ -26,6 +26,123 @@ const {session,handleGear}=await import('../js/screens/autoRewards.js');
 const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
+if(process.argv.includes('--ranch')){
+  const {COMPANION_SPECIES,companionTraitEffect}=await import('../js/data/companions.js');
+  const {VALE_CROSSES,breedingSpecies}=await import('../js/data/companionBreeding.js');
+  const {unlockedCompanionSkills}=await import('../js/data/companionSkills.js');
+  const fresh=()=>{
+    state.data=JSON.parse(initial);
+    state.data.gold=1000000;state.data.manastone=5000;
+    state.data.settlementBuildings.ranch=10;
+    state.data.ranchFacilities.incubator=1;
+    state.data.ranchFacilities.training=5;
+  };
+  fresh();
+  assert.equal(state.ranchCapacity(),150);
+  assert.equal(Object.keys(VALE_CROSSES).length,12);
+  assert.equal(state.crossGuide().length,24);
+  const parents=new Map();
+  for(const {parents:pair,child} of state.crossGuide()){
+    if(Object.values(VALE_CROSSES).some(def=>def.id===child))continue;
+    for(const id of [...pair,child])assert.ok(COMPANION_SPECIES[id],id);
+    assert.equal(breedingSpecies(...pair),child);
+  }
+  function obtain(id){
+    if(!parents.has(id))parents.set(id,state.createCompanion(id,{rarity:'rare',nature:'balanced'}));
+    return parents.get(id);
+  }
+  for(const [key,def] of Object.entries(VALE_CROSSES)){
+    const [x,y]=key.split('+');
+    const a=obtain(x),b=obtain(y);
+    assert.equal(breedingSpecies(y,x),def.id);
+    assert.ok(def.traits.every(companionTraitEffect));
+    assert.equal(unlockedCompanionSkills(def,100).length,2);
+    const before=JSON.stringify(state.data);
+    const plan=state.previewCross(b,a);
+    assert.deepEqual(plan.children,[def.id]);
+    assert.equal(JSON.stringify(state.data),before);
+    const gold=state.data.gold,stone=state.data.manastone;
+    const direct=state.breedCompanions(a,b,()=>.25);
+    assert.equal(direct.speciesId,def.id);
+    assert.equal(direct.generation,plan.generation);
+    assert.deepEqual(direct.child.instance.parents,[a,b]);
+    assert.ok(state.getCompanion(a)&&state.getCompanion(b));
+    assert.equal(state.data.gold,gold-12000);
+    assert.equal(state.data.manastone,stone-18);
+    parents.set(def.id,direct.childId);
+    const egg=state.createBreedingEgg(b,a,()=>.25);
+    assert.equal(egg.speciesId,def.id);
+    const hatched=state.hatchRanchEgg(egg.eggId);
+    assert.equal(hatched.child.species.id,def.id);
+    assert.equal(hatched.child.instance.generation,direct.generation);
+    assert.deepEqual(hatched.child.instance.inheritedTraits,egg.inheritedTraits);
+    assert.ok(egg.inheritedTraits.every(t=>plan.traits.includes(t)));
+    assert.equal(state.ranchResearch(def.id).recruited,2);
+    assert.equal(state.hatchRanchEgg(egg.eggId).ok,false);
+    const inst=state.data.companionInstances[hatched.childId];
+    inst.level=35;
+    state.setCompanionSlot(0,hatched.childId);
+    const fight=new BattleEngine('1-1');
+    if(!fight.aliveEnemies.length)fight.beginNextEncounter();
+    for(const enemy of fight.aliveEnemies)enemy.hp=enemy.maxHp=1e8;
+    const turn=fight.advanceTurn({type:'attack',targetId:fight.aliveEnemies[0].id});
+    assert.ok(turn.events.some(e=>e.result?.companion),def.id);
+  }
+  for(const id of ['lunar_kirin','dawn_drake'])assert.equal(state.getCompanion(parents.get(id)).instance.generation,3);
+  assert.equal(state.ranchMentorSlots(),3);
+  // Exercise the guide controls with an isolated DOM double.
+  const {installBreedingPanel}=await import('../js/patches/companion3Breeding.js');
+  const lookup=document.getElementById,make=document.createElement;
+  function node(){
+    const events={};
+    return {...fakeEl(),children:[],value:'',
+      appendChild(child){this.children.push(child);},
+      replaceChildren(){this.children=[];},
+      addEventListener(key,fn){events[key]=fn;},
+      fire(key){events[key]();}};
+  }
+  const root=node(),nodes=new Map();
+  const byKey=k=>{if(!nodes.has(k))nodes.set(k,node());return nodes.get(k);};
+  document.getElementById=id=>id==='companionContent'?root:id==='companion3BreedingPanel'?null:lookup(id);
+  document.createElement=()=>({...node(),querySelector:byKey});
+  installBreedingPanel();
+  const rows=byKey('#crossRows');
+  assert.equal(rows.children.length,24);
+  byKey('#crossFilter').value='ready';byKey('#crossFilter').fire('change');
+  const lunar=rows.children.find(r=>r.textContent.includes('月白の麒麟'));
+  lunar.children[0].fire('click');
+  assert.match(byKey('#crossPreview').textContent,/月白の麒麟（確定）/);
+  assert.equal(byKey('#companionBreedBtn').disabled,false);
+  byKey('#companionBreedA').value=byKey('#companionBreedB').value;
+  byKey('#companionBreedA').fire('change');
+  assert.ok(byKey('#companionBreedBtn').disabled && byKey('#crossEgg').disabled);
+  document.getElementById=lookup;document.createElement=make;
+  const trainee=parents.get('dew_wing');
+  assert.ok(state.setRanchTrainee(0,trainee));
+  assert.equal(state.setRanchTrainee(1,trainee),false);
+  assert.equal(state.setRanchTrainee(1,state.activeCompanionId()),false);
+  const awards=state.gainPartyCompanionExp(400);
+  assert.equal(awards.find(a=>a.id===trainee).gained,Math.floor(awards[0].gained/4));
+  state.save();state.data=state._load();
+  assert.equal(state.ranchTrainees()[0],trainee);
+  assert.equal(state.getCompanion(parents.get('lunar_kirin')).instance.generation,3);
+  assert.equal(state.crossGuide().filter(r=>r.seen&&parents.has(r.child)).length,14);
+  state.setCompanionSlot(1,trainee);
+  assert.equal(state.gainPartyCompanionExp(400).filter(a=>a.id===trainee).length,1);
+  fresh();
+  state.data.settlementBuildings.ranch=0;
+  const other=state.createCompanion('goblin');
+  while(state.ranchHasSpace())state.createCompanion('slime');
+  const gold=state.data.gold;
+  assert.equal(state.breedCompanions(state.activeCompanionId(),other).reason,'full');
+  assert.equal(state.data.gold,gold);
+  const egg=state.createBreedingEgg(state.activeCompanionId(),other);
+  assert.ok(egg.ok);
+  assert.equal(state.hatchRanchEgg(egg.eggId).reason,'full');
+  assert.ok(state.ranchEggList().some(e=>e.id===egg.eggId));
+  console.log('Ranch: 12 new crosses, 2 lineages, eggs, combat, capacity, training and reload passed');
+  process.exit();
+}
 if(process.argv.includes('--gear')){
   const {recentEquipmentIds,renderGearReview}=await import('../js/screens/equipment.js');
   const {focusEnhancement,renderBlacksmith}=await import('../js/screens/blacksmith.js');

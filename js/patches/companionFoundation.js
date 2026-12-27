@@ -60,7 +60,15 @@ state.setCompanionSlot=function setCompanionSlot(slot, instanceId){if(!Number.is
 state.setActiveCompanion=function setActiveCompanion(instanceId){return this.setCompanionSlot(0,instanceId);};
 
 state.gainCompanionExp=function gainCompanionExp(amount,instanceId=this.activeCompanionId()){const inst=instanceId&&this.data.companionInstances[instanceId];if(!inst||amount<=0)return{gained:0,leveledUp:false};const gained=Math.max(1,Math.round(amount));inst.exp+=gained;let leveledUp=false;while(inst.exp>=companionExpToNext(inst.level)){inst.exp-=companionExpToNext(inst.level);inst.level+=1;leveledUp=true;}this.save();return{gained,leveledUp,level:inst.level};};
-state.gainPartyCompanionExp=function gainPartyCompanionExp(amount){const out=[];for(const id of this.activeCompanionIds()){out.push({id,...this.gainCompanionExp(amount,id)});}return out;};
+state.gainPartyCompanionExp=function gainPartyCompanionExp(amount){const out=[];const active=this.activeCompanionIds();
+  for(const id of active)out.push({id,...this.gainCompanionExp(amount,id)});
+  const share=Math.floor(amount*.25);
+  if(active.length && Number.isFinite(share) && share>0){
+    for(const id of this.ranchTrainees?.()||[]){
+      if(id && !active.includes(id))out.push({id,trainee:true,...this.gainCompanionExp(share,id)});
+    }
+  }
+  return out;};
 state.releaseCompanion = function releaseCompanion(instanceId) {
   if (!this.data.companionInstances[instanceId]) return false;
   if (this.activeCompanionId() === instanceId) this.data.companionParty[0] = null;

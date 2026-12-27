@@ -149,6 +149,8 @@ function filterCompanions(root){
 
 function applyTab(root){
   root.dataset.ranchTab=activeTab;
+  const breeding=root.querySelector('#companion3BreedingPanel');
+  if(breeding)breeding.style.display=activeTab==='breeding'?'block':'none';
   root.querySelectorAll('.ranch-compact-tab').forEach(button=>{
     const active=button.dataset.ranchTab===activeTab;
     button.classList.toggle('active',active);

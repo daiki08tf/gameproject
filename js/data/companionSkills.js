@@ -4,6 +4,12 @@
 import { bondSkillsFor } from './companionBondSkills.js';
 
 export const COMPANION_SKILLS = Object.freeze({
+  dew_mend:{id:'dew_mend',name:'朝露の雫',type:'heal',stat:'mag',power:.48,maxHpPct:.19,mpCost:6,target:'player',playerHpThreshold:.4,priority:9,desc:'主人のHPが40%以下で最大HPの19%＋魔力の48%を回復'},
+  dusk_call:{id:'dusk_call',name:'宵鳴き',type:'debuff',stat:'mag',power:1.15,mpCost:5,target:'enemy',priority:6,debuff:{kind:'weakenAtk',power:.18,turns:2},desc:'魔力115%の攻撃。敵の攻撃力を2ターン18%下げる'},
+  shell_guard:{id:'shell_guard',name:'甲羅返し',type:'debuff',stat:'atk',power:1.2,mpCost:5,target:'enemy',priority:6,debuff:{kind:'weakenAtk',power:.12,turns:3},desc:'攻撃力120%の攻撃。敵の攻撃力を3ターン12%下げる'},
+  copper_rend:{id:'copper_rend',name:'裂き爪',type:'damage',stat:'atk',power:1.35,bonusVsDebuff:1.4,mpCost:5,target:'enemy',priority:7,desc:'攻撃力135%の攻撃。攻撃力が下がった敵には威力1.4倍'},
+  storm_charge:{id:'storm_charge',name:'雷火突進',type:'damage',stat:'atk',power:1.52,mpCost:6,target:'enemy',priority:7,allyDownBonus:1.3,desc:'攻撃力152%の攻撃。倒れた仲間がいれば威力1.3倍'},
+  lantern_song:{id:'lantern_song',name:'灯火の歌',type:'heal',stat:'mag',power:.55,maxHpPct:.24,mpCost:5,target:'ally',allyHpThreshold:.55,priority:9,desc:'HP55%以下の仲間を最大HPの24%＋魔力の55%回復'},
   body_attack:{id:'body_attack',name:'たいあたり',type:'damage',stat:'atk',power:1.00,mpCost:0,target:'enemy',priority:1,desc:'ATK100%の物理ダメージ'},
   slime_heal:{id:'slime_heal',name:'ぷるぷる回復',type:'heal',stat:'mag',power:.60,maxHpPct:.32,mpCost:4,target:'self',priority:8,hpThreshold:.50,desc:'HP50%以下で、自分のHPを回復'},
   club_hit:{id:'club_hit',name:'こんぼう打ち',type:'damage',stat:'atk',power:1.05,mpCost:0,target:'enemy',priority:1,desc:'ATK105%の物理ダメージ'},

@@ -96,6 +96,12 @@ TextBattleScreen.prototype._revealNextGroupIfNeeded=function cp3BReveal(){
 };
 
 const HYBRID_CHAIN=Object.freeze({cp3_target_hound:'reply_target',cp3_reflux_beast:'returned_pulse',cp3_living_bloom:'living_archive'});
+// The breeding guide must use the same story gates as the actual cross.
+state.unlockedStoryCrosses=function(){
+  return Object.entries(CP3_SPECIAL_HYBRIDS)
+    .filter(([,def])=>chainState(CP3_SECRET_CHAINS[HYBRID_CHAIN[def.id]]).resolved)
+    .map(([key,def])=>({parents:key.split('+'),child:def.id}));
+};
 function resolvedHybridFor(a,b){
   if(!a||!b)return null;
   const aSpecies=a.instance.baseSpeciesId||a.instance.speciesId,bSpecies=b.instance.baseSpeciesId||b.instance.speciesId;

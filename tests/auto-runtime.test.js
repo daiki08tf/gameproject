@@ -17,3 +17,8 @@ test('gear review, farming hints and blacksmith preserve item identity and costs
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--gear'],{encoding:'utf8',timeout:30000}),/batch forge and reload passed/);
 });
+
+test('ranch crosses, eggs, lineages, battle skills and reserve training work with saved companions',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--ranch'],{encoding:'utf8',timeout:30000}),/lineages, eggs, combat, capacity, training and reload passed/);
+});

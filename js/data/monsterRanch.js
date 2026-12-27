@@ -11,8 +11,8 @@ export const RANCH_RESEARCH_MILESTONES = Object.freeze([
   {count:75,id:'mutation_hint',label:'変異種ヒント'},
   {count:100,id:'mastered',label:'MASTERED'},
 ]);
-export const RANCH_CAPACITY_BY_LEVEL = Object.freeze([12,20,35,50,75,100]);
-export function ranchCapacity(ranchLevel=0){return RANCH_CAPACITY_BY_LEVEL[Math.max(0,Math.min(5,Math.floor(ranchLevel||0)))]||12;}
+export const RANCH_CAPACITY_BY_LEVEL = Object.freeze([12,20,35,50,75,100,110,120,130,140,150]);
+export function ranchCapacity(ranchLevel=0){return RANCH_CAPACITY_BY_LEVEL[Math.max(0,Math.min(RANCH_CAPACITY_BY_LEVEL.length-1,Math.floor(ranchLevel||0)))]||12;}
 export function researchLevel(count=0){let lv=0;for(const m of RANCH_RESEARCH_MILESTONES)if(count>=m.count)lv++;return lv;}
 export function researchUnlocked(count=0,id){const m=RANCH_RESEARCH_MILESTONES.find(x=>x.id===id);return !!m&&count>=m.count;}
 
