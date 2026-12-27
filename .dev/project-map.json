@@ -3,14 +3,14 @@
     "schemaVersion": 1,
     "generator": "scripts/dev/map.mjs",
     "git": {
-      "branch": "master",
-      "head": "d7ff99e",
+      "branch": "main",
+      "head": "b5704c8",
       "remote": null
     },
     "fileCounts": {
-      "total": 1143,
-      "code": 988,
-      "tests": 378
+      "total": 1149,
+      "code": 992,
+      "tests": 379
     }
   },
   "systems": [
@@ -2772,6 +2772,7 @@
         "js/patches/settlementTavern.js",
         "js/patches/settlementUi.js",
         "js/patches/settlementUi4.js",
+        "js/patches/settlementVillageUi.js",
         "js/screens/regionalDevelopmentBoard.js"
       ],
       "tests": [
@@ -2782,6 +2783,7 @@
         "tests/region-codex.test.js",
         "tests/settlement-defense-rumor.test.js",
         "tests/settlement-incidents.test.js",
+        "tests/settlement-village-ui.test.js",
         "tests/settlement.test.js",
         "tests/settlementMarket.test.js",
         "tests/settlementRanch3.test.js",
@@ -2861,6 +2863,7 @@
         "js/patches/settlementSecrets.js",
         "js/patches/settlementTavern.js",
         "js/patches/settlementUi.js",
+        "js/patches/settlementVillageUi.js",
         "js/patches/worldClimate.js",
         "js/patches/worldMapUi.js",
         "js/screens/regionalChallengeBoard.js",
@@ -2877,6 +2880,7 @@
         "tests/region-codex.test.js",
         "tests/settlement-defense-rumor.test.js",
         "tests/settlement-incidents.test.js",
+        "tests/settlement-village-ui.test.js",
         "tests/settlement.test.js",
         "tests/settlementMarket.test.js",
         "tests/settlementRanch3.test.js",
@@ -3603,6 +3607,7 @@
         "css/monsterRanchCompact.css",
         "css/pixelIcons.css",
         "css/settlementCompact.css",
+        "css/settlementVillage.css",
         "css/style.css",
         "css/ui3.css",
         "css/uiFoundation.css",
@@ -3617,9 +3622,12 @@
         "js/patches/toastFeedback.js",
         "js/patches/uiFoundationBootstrap.js",
         "js/ui/pixelIcons.js",
+        "js/ui/settlementVillageArt.js",
         "js/ui/uiFoundation.js"
       ],
-      "tests": [],
+      "tests": [
+        "tests/settlement-village-ui.test.js"
+      ],
       "docs": [
         "UI_OVERHAUL_ROADMAP.md",
         "UI_DESIGN_SYSTEM.md",
@@ -3647,6 +3655,7 @@
         "equipment",
         "screens",
         "settlement",
+        "tests",
         "world"
       ],
       "importers": [
@@ -3660,13 +3669,15 @@
         "js/patches/rumorHearing.js",
         "js/patches/session8World.js",
         "js/patches/settlementUi.js",
+        "js/patches/settlementVillageUi.js",
         "js/patches/uiFoundationBootstrap.js",
         "js/patches/uniqueTrialUi.js",
         "js/patches/worldMapUi.js",
         "js/screens/blacksmith.js",
         "js/screens/equipment.js",
         "js/screens/rebirthModern.js",
-        "js/screens/regionalForge.js"
+        "js/screens/regionalForge.js",
+        "tests/settlement-village-ui.test.js"
       ]
     },
     {
@@ -4108,6 +4119,7 @@
         "tests/settlement-compact-ui.test.js",
         "tests/settlement-defense-rumor.test.js",
         "tests/settlement-incidents.test.js",
+        "tests/settlement-village-ui.test.js",
         "tests/settlement.test.js",
         "tests/settlementArena.test.js",
         "tests/settlementCapital.test.js",
@@ -4488,6 +4500,7 @@
         "tests/settlement-compact-ui.test.js",
         "tests/settlement-defense-rumor.test.js",
         "tests/settlement-incidents.test.js",
+        "tests/settlement-village-ui.test.js",
         "tests/settlement.test.js",
         "tests/settlementArena.test.js",
         "tests/settlementCapital.test.js",
@@ -4581,6 +4594,7 @@
         "settlement",
         "story-canon",
         "tooling",
+        "ui",
         "world"
       ],
       "dependents": [],
@@ -4761,6 +4775,7 @@
         ".dev/authority-map.json",
         ".dev/project-map.json",
         ".dev/systems.json",
+        ".github/workflows/settlement-village-browser.yml",
         ".github/workflows/test.yml",
         "dev",
         "package.json",
@@ -4794,6 +4809,7 @@
         "scripts/progression-pacing-sim.mjs",
         "scripts/session7-balance-trinity.mjs",
         "scripts/session8-scaling-measure.mjs",
+        "scripts/settlement-village-browser-smoke.mjs",
         "scripts/uix-emoji-check.js",
         "scripts/uix-source-audit.js"
       ],
@@ -5977,6 +5993,7 @@
     "scripts/progression-pacing-sim.mjs",
     "scripts/session7-balance-trinity.mjs",
     "scripts/session8-scaling-measure.mjs",
+    "scripts/settlement-village-browser-smoke.mjs",
     "tests/adventure-world4-build-expression.test.js",
     "tests/adventure-world4-discoveries.test.js",
     "tests/adventure-world4-event-memory.test.js",

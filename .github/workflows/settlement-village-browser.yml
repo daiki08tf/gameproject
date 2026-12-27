@@ -1,0 +1,41 @@
+name: Settlement village browser
+on:
+  pull_request:
+    paths:
+      - 'js/patches/settlementVillageUi.js'
+      - 'js/ui/settlementVillageArt.js'
+      - 'js/patches/settlementUi.js'
+      - 'js/patches/settlementCompactUi.js'
+      - 'css/settlementVillage.css'
+      - 'scripts/settlement-village-browser-smoke.mjs'
+      - '.github/workflows/settlement-village-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  village:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser for this check only (no runtime dependency)
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Verify fresh and progressed settlements
+        run: |
+          python3 -m http.server 8764 --bind 127.0.0.1 >/tmp/bv-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8764/ >/dev/null && break; sleep 1; done
+          node scripts/settlement-village-browser-smoke.mjs
+      - name: Browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: settlement-village-screenshots
+          path: /tmp/bladevale-village-browser
+          if-no-files-found: ignore
+          retention-days: 7

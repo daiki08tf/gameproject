@@ -1,0 +1,54 @@
+/* Blade Vale — pixel-art settlement map (additive to the existing six tabs). */
+#settlementContent .settlement-compact-nav{
+  position:sticky;top:0;z-index:3;background:#111925;padding-top:4px;padding-bottom:6px
+}
+#settlementContent .settlement-village{
+  --village-ink:#111925;--village-line:#77664c;--village-brass:#e6ca91;
+  background:var(--village-ink);border:2px solid var(--village-line);border-radius:2px;
+  margin:0 0 12px;min-width:0;overflow:hidden;flex-shrink:0
+}
+#settlementContent .settlement-village-title{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;
+  color:#efe8db;min-height:44px;padding:9px 12px;list-style:none;font-size:13px
+}
+#settlementContent .settlement-village-title::-webkit-details-marker{display:none}
+#settlementContent .settlement-village-title strong::before{content:"+";color:var(--village-brass);margin-right:8px}
+#settlementContent .settlement-village[open] .settlement-village-title strong::before{content:"−"}
+#settlementContent .settlement-village-title span{font-size:11px;white-space:nowrap;color:var(--village-brass)}
+#settlementContent .settlement-village-scene{
+  position:relative;width:100%;aspect-ratio:208/282;isolation:isolate;overflow:hidden;background:#38543c;
+}
+#settlementContent .settlement-village-canvas{
+  display:block;position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;
+}
+#settlementContent .settlement-village-plot{
+  position:absolute;z-index:1;transform:translate(-50%,-82%);width:24%;height:15%;
+  min-width:44px;min-height:44px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:0;
+  background:transparent;border:1px solid transparent;border-radius:2px;padding:0 1px;cursor:pointer;touch-action:manipulation;
+  color:#fff;line-height:1.15;box-shadow:none;white-space:nowrap;font-weight:700;
+}
+#settlementContent .settlement-village-plot:focus-visible,
+#settlementContent .settlement-village-plot:hover{border-color:#f0d58b;outline:1px solid #3c3227;background:#f5d89219}
+#settlementContent .settlement-village-plot-name{
+  max-width:100%;padding:3px 5px;background:#24272d;border:1px solid #c3a16a;color:#f4e6c8;
+  box-shadow:1px 2px #171b1d;font-size:clamp(10px,2.8vw,14px);line-height:1.2;
+}
+#settlementContent .settlement-village-plot-level{
+  padding:1px 4px;color:#f8efd7;background:#24272d;box-shadow:1px 1px #171b1d;
+  font-size:clamp(9px,2.4vw,12px);line-height:1.15
+}
+#settlementContent .settlement-village-plot[data-built='false'] .settlement-village-plot-name{color:#e0d5c2;border-color:#a48d65;background:#504733}
+#settlementContent .settlement-village-shortcuts{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px;align-items:stretch
+}
+#settlementContent .settlement-village-shortcuts button{
+  background:#202a39;color:#eee8d7;border:1px solid #807052;border-radius:2px;
+  min-height:44px;padding:4px 2px;font-size:clamp(10px,2.8vw,13px);font-weight:700;white-space:normal
+}
+#settlementContent .settlement-village-status:not(:empty){padding:6px 10px;color:#e6ca91;font-size:12px}
+#settlementContent .settlement-village-no-canvas{background:#25392e}
+#settlementContent .forge-card:focus{outline:2px solid var(--dc-brass-300,#d4bd7a);outline-offset:-2px;scroll-margin-top:58px}
+#settlementContent > [data-settlement-tab-group]{scroll-margin-top:58px}
+@media(min-width:650px){
+  #settlementContent .settlement-village{max-width:480px;align-self:center;width:100%}
+}
