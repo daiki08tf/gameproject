@@ -1,4 +1,6 @@
 import { CHAPTERS, trailView, finalStageOf } from '../data/stages.js';
+import { getItem, RARITY } from '../data/equipment.js';
+import { regionalLootSources, regionalClearCandidates, regionalLootCount } from '../data/regionalLoot.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
 import { buildRiftStage } from '../data/riftStages.js';
@@ -210,7 +212,7 @@ export function renderStageSelect(chapterIndex, onPick) {
     summary.id = 'chapterTrailSummary';
     const title = document.createElement('strong');
     title.textContent = '探索手帳　' + trail.entries.filter(Boolean).length + '/6　隠し道 ' +
-      (Number(!!(trail.marks & 1)) + Number(!!(trail.marks & 2))) + '/2';
+      (Number(!!(trail.marks & 1)) + Number(!!(trail.marks & 2))) + '/2　地域装備 ' + regionalLootCount(trail.lootMask) + '/6';
     const hint = document.createElement('p');
     hint.textContent = trail.sanctumUnlocked
       ? '秘境：' + trail.sanctum.label + (trail.marks & 4 ? '（制覇済み）' : '（未踏）') +
@@ -237,6 +239,15 @@ function renderTrailChoice(stage) {
   hint.textContent = trail.clues < 3 ? 'この章の本編をクリアして隠し道を探そう。再戦でも集まる。'
     : '踏破済みのステージで隠し道を選べます。';
   panel.append(title, hint);
+  const lootHint = document.createElement('p');
+  const paintLoot = () => {
+    const candidates = regionalClearCandidates(chapter, stage, trail, {pathId: stage.hunt ? stage.trailChoice : null});
+    lootHint.textContent = !state.isStageCleared(stage.id)
+      ? '地域固有装備は本編クリア後の再戦で入手できます。'
+      : '今回の追加報酬：' + candidates.map(row => getItem(row.id).name + ' ' +
+        (row.chance === 1 ? '初入手確定' : Math.round(row.chance * 100) + '%')).join(' ／ ');
+  };
+  paintLoot();
   if (trail.open && stage.hunt) {
     const previousChoice = stage.trailChoice;
     const select = document.createElement('select');
@@ -250,6 +261,7 @@ function renderTrailChoice(stage) {
     if (trail.paths.some(path => path.id === previousChoice)) select.value = previousChoice;
     const paint = () => {
       stage.trailChoice = select.value;
+      paintLoot();
       const path = trail.paths.find(p => p.id === select.value);
       if (path?.id === 'sanctum') {
         const first = !(trail.marks & 4);
@@ -267,6 +279,7 @@ function renderTrailChoice(stage) {
     paint();
     panel.appendChild(select);
   }
+  panel.appendChild(lootHint);
   const journal = document.createElement('details');
   const heading = document.createElement('summary');
   const found = trail.entries.filter(Boolean).length;
@@ -290,6 +303,26 @@ function renderTrailChoice(stage) {
     '隠し道または秘境を選ぶと未発見の記録を優先。6件そろえると魔石 +3（初回のみ）。';
   journal.append(progress, journalReward);
   panel.appendChild(journal);
+  const lootJournal = document.createElement('details');
+  const lootHeading = document.createElement('summary');
+  const total = records.reduce((sum, record) => sum + regionalLootCount(record?.lootMask), 0);
+  lootHeading.textContent = '地域装備記録 ' + regionalLootCount(trail.lootMask) + '/6　全章 ' + total + '/288';
+  lootJournal.appendChild(lootHeading);
+  for (const row of regionalLootSources(chapter.num)) {
+    const item = getItem(row.id);
+    const obtained = !!(trail.lootMask & row.bit);
+    const hidden = row.key.startsWith('sanctum') && !trail.sanctumUnlocked && !obtained;
+    const line = document.createElement('p');
+    if (!hidden) line.style.color = RARITY[item.rarity].color;
+    const chance = row.key === 'sanctum_gear' && !obtained ? '初入手確定' : Math.round(row.chance * 100) + '%';
+    line.textContent = (obtained ? '入手済　' : '未入手　') + (hidden ? '？？？' : item.name + '（' + RARITY[item.rarity].label + (item.unique ? '・固有能力' : '') + '）') +
+      '　' + row.label + ' ' + chance;
+    lootJournal.appendChild(line);
+  }
+  const rareHint = document.createElement('p');
+  rareHint.textContent = '再戦で自然出現したレア／エリートを倒して勝利すると、浅瀬・険路の装備いずれかを12%／6%で追加抽選（1戦1回、レア優先。浅瀬・険路選択時は専用抽選のみ）。入手記録は売却後も残ります。';
+  lootJournal.appendChild(rareHint);
+  panel.appendChild(lootJournal);
   document.getElementById('confirmStageRewards').after(panel);
 }
 

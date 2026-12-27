@@ -29,6 +29,7 @@ function resolveDrop(itemId) {
     const rankTag = rankUpgraded ? `【${RARITY[instRank]?.label || instRank}級】 ` : '';
     let name = `${item.unique ? '◆ UNIQUE ' : ''}${rankTag}${stars ? stars + ' ' : ''}${p?.name || item.name}`;
     const lines = [];
+    if (item.regionalLoot) lines.push('第' + item.regionalLoot.chapter + '章限定装備 — ' + item.regionalLoot.source + (['brook','ridge'].includes(item.regionalLoot.key) ? '／希少個体討伐' : ''));
     const meta = equipment3MetaText(p);
     if (meta) lines.push(meta);
     if (!item.unique && inst) {

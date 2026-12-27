@@ -255,6 +255,7 @@
       "title": "Equipment 3.0 / gear / loot pipeline",
       "paths": [
         "js/data/equipment",
+        "js/data/regionalLoot.js",
         "js/patches/equipment",
         "js/data/affixes",
         "js/data/artifact",

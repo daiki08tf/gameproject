@@ -4,12 +4,12 @@
     "generator": "scripts/dev/map.mjs",
     "git": {
       "branch": "master",
-      "head": "0a6e17a",
+      "head": "520f007",
       "remote": null
     },
     "fileCounts": {
-      "total": 1117,
-      "code": 962,
+      "total": 1118,
+      "code": 963,
       "tests": 378
     }
   },
@@ -996,6 +996,7 @@
         "js/data/huntUniques.js",
         "js/data/monsterRanchSpecies.js",
         "js/data/observedBranchStages.js",
+        "js/data/regionalLoot.js",
         "js/data/resultNextStage.js",
         "js/data/roamers.js",
         "js/data/runes.js",
@@ -2069,6 +2070,7 @@
         "js/data/options4.js",
         "js/data/options4Fusion.js",
         "js/data/options4RarityFloors.js",
+        "js/data/regionalLoot.js",
         "js/data/unique2IdentityLibrary.js",
         "js/data/uniqueBranchEffects.js",
         "js/data/uniqueEquipment.js",
@@ -2262,6 +2264,7 @@
         "js/data/itemRanks.js",
         "js/data/options4Fusion.js",
         "js/data/options4RarityFloors.js",
+        "js/data/regionalLoot.js",
         "js/data/riftStages.js",
         "js/data/secretRealms.js",
         "js/data/weaponTypes.js",
@@ -3191,6 +3194,7 @@
         "js/data/enemies.js",
         "js/data/equipment.js",
         "js/data/jobs.js",
+        "js/data/regionalLoot.js",
         "js/data/runes.js",
         "js/data/weapons.js",
         "js/main.js",

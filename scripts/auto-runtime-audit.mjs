@@ -182,12 +182,118 @@ if(process.argv.includes('--trails')){
   select.value='sanctum';select.listeners.change();
   assert.equal(pick.trailChoice,'sanctum');
   assert.ok(built.some(el=>el.textContent.includes('暁角の番獣')&&el.textContent.includes('初制覇')));
+  assert.ok(built.some(el=>el.textContent.includes('今回の追加報酬')&&el.textContent.includes('初入手確定')&&el.textContent.includes('8%')));
+  assert.ok(built.some(el=>el.textContent.includes('地域装備記録 0/6')));
   assert.ok(new BattleEngine(pick.id,null,{hunt:true,trailChoice:pick.trailChoice}).trailPath);
   built.length=0;
   renderStageSelect(0,()=>{});
   assert.ok(built.some(el=>el.id==='chapterTrailSummary'));
   assert.ok(built.some(el=>el.textContent.includes('朝露の石輪')));
   console.log('Trail checks passed:',chapters.length,'chapters, 6 areas, 12 rare variants, 48 sanctums, 3 profiles, UI selection');
+  process.exit();
+}
+if(process.argv.includes('--regional-loot')){
+  const {trailView,finalStageOf}=await import('../js/data/stages.js');
+  const {allItems,getItem,baseItemId}=await import('../js/data/equipment.js');
+  const {regionalLootSources,regionalFieldTarget,regionalClearCandidates,rollRegionalClearLoot,regionalLootCount}=await import('../js/data/regionalLoot.js');
+  const chapters=CHAPTERS.filter(ch=>/^ch\d+$/.test(ch.id));
+  const regional=allItems().filter(item=>item.regionalLoot);
+  assert.equal(regional.length,288);
+  assert.equal(new Set(regional.map(item=>item.name)).size,288);
+  assert.equal(regional.filter(item=>item.unique).length,48);
+  let seed=630;
+  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const finish=(e,rng=()=>0)=>{
+    const grant=e._grantRegionalClearLoot.bind(e);
+    e._grantRegionalClearLoot=trail=>grant(trail,rng);
+    e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e10;
+    for(let i=0;i<400&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.advanceTurn(chooseCommand(e,null,'custom'));
+    }
+    assert.ok(e.finalResult?.cleared,e.stage.id);
+    const drops=e.finalResult.items.filter(id=>getItem(id)?.regionalLoot);
+    for(const id of drops){
+      assert.ok(state.data.inventory[id]>0,id);
+      const inst=state.equipmentInstance(id);
+      assert.ok(inst,id);
+      assert.ok(inst.itemPower>0,id);
+      assert.ok(inst.affixes.length<=3,id);
+      assert.equal(inst.itemId,baseItemId(id),id);
+    }
+    return drops;
+  };
+  const seen=new Set();
+  for(const chapter of chapters){
+    state.data=JSON.parse(initial);
+    const rows=regionalLootSources(chapter.num), items=rows.map(r=>getItem(r.id));
+    assert.equal(new Set(items.filter(i=>i.slot!=='weapon').map(i=>i.slot)).size,4);
+    assert.notEqual(items[0].weaponType,items[5].weaponType);
+    for(const item of items) assert.ok(Object.values(item.stats).every(v=>Number.isFinite(v)&&v>=0),item.id);
+    const early=chapter.stages[0],late=finalStageOf(chapter);
+    assert.equal(regionalFieldTarget(chapter,early).id,rows[0].id);
+    assert.equal(regionalFieldTarget(chapter,late).id,rows[1].id);
+    for(const s of chapter.stages.filter(s=>s.branch||s.bounty)) assert.equal(regionalFieldTarget(chapter,s),null);
+    const view=(stage=late)=>trailView(chapter,stage,state.data);
+    // First story win uses exactly the original pipeline; no extra rolls.
+    assert.deepEqual(finish(new BattleEngine(early.id)),[]);
+    for(const stage of chapter.stages.filter(s=>/^\d+-\d+$/.test(s.id)))state.recordStageResult(stage.id,true);
+    // Legacy v6.2 save: sanctum already cleared but no new collection bits.
+    state.data.trailJournal={[chapter.id]:{clues:3,marks:7,seen:63,last:0}};
+    state.save();state.data=state._load();
+    assert.equal(view().lootMask,0);
+    const run=(stage,id)=>new BattleEngine(stage.id,null,{hunt:true,trailChoice:id});
+    assert.deepEqual(regionalClearCandidates(chapter,early,view(early),{pathId:'sanctum'}).map(r=>r.key),['field_weapon']);
+    const secret=regionalClearCandidates(chapter,late,view(),{pathId:'sanctum'});
+    assert.equal(secret.find(r=>r.key==='sanctum_gear').chance,1);
+    assert.deepEqual(rollRegionalClearLoot(secret,()=>.999).map(r=>r.key),['sanctum_gear']);
+    const natural=regionalClearCandidates(chapter,early,view(early),{rare:true,elite:true});
+    assert.equal(natural[1].chance,.12);
+    assert.equal(regionalClearCandidates(chapter,early,view(early),{elite:true})[1].chance,.06);
+    assert.equal(rollRegionalClearLoot(natural,()=>.999).length,0);
+    assert.equal(rollRegionalClearLoot(natural,()=>0).length,2);
+    for(const args of [[false,true],[false,false]]){
+      const e=run(late,'sanctum');
+      e.beginNextEncounter();
+      e._finishBattle(...args);
+      assert.equal(view().lootMask,0);
+      assert.equal(e.finalResult.items.filter(id=>getItem(id)?.regionalLoot).length,0);
+    }
+    const check=(stage,path,required)=>{
+      const e=run(stage,path),drops=finish(e);
+      for(const r of required) assert.ok(drops.some(id=>baseItemId(id)===r.id),r.id);
+      for(const id of drops)seen.add(baseItemId(id));
+      return drops;
+    };
+    const brook=check(early,'brook',[rows[0],rows[2]]);
+    const ridge=check(early,'ridge',[rows[0],rows[3]]);
+    assert.notEqual(brook.find(id=>baseItemId(id)===rows[0].id),ridge.find(id=>baseItemId(id)===rows[0].id));
+    const sanctum=check(late,'sanctum',[rows[1],rows[4],rows[5]]);
+    assert.equal(view().lootMask,63);
+    assert.equal(regionalLootCount(view().lootMask),6);
+    assert.equal(regionalClearCandidates(chapter,late,view(),{pathId:'sanctum'}).find(r=>r.key==='sanctum_gear').chance,.28);
+    const before=Object.fromEntries([...brook,...ridge,...sanctum].map(id=>[id,JSON.stringify(state.equipmentInstance(id))]));
+    state.data=state._load();
+    assert.equal(view().lootMask,63);
+    for(const [id,inst] of Object.entries(before))assert.equal(JSON.stringify(state.equipmentInstance(id)),inst,id);
+    // Verify the fixed signature reaches the existing combat effect authority.
+    const secretId=sanctum.find(id=>baseItemId(id)===rows[5].id),effect=items[5].effects[0];
+    state.data.equipped.weapon=secretId; // equip permission depends on job; inspect engine effects independent of job.
+    assert.ok(state.getEquippedEffects().some(e=>e.name===effect.name&&e.kind===effect.kind),secretId);
+    const again=run(late,'sanctum');
+    assert.deepEqual(finish(again,()=>.999).filter(id=>baseItemId(id)===rows[4].id||baseItemId(id)===rows[5].id),[]);
+    assert.equal(view().lootMask,63);
+    if(chapter.num===1){
+      // Simulate an actual naturally classified rare kill on a normal replay.
+      const e=run(early,'');e.beginNextEncounter();
+      const foe=e.aliveEnemies[0];foe.rank='rare';foe.rareIdentity=true;
+      const drops=finish(e);
+      assert.equal(e._regionalRare,true);
+      assert.ok(drops.some(id=>[rows[2].id,rows[3].id].includes(baseItemId(id))));
+    }
+  }
+  assert.equal(seen.size,288);
+  console.log('Regional loot checks passed: 48 chapters, 288 real drops, 48 signatures, one-time discoveries, reload and defeat guards');
   process.exit();
 }
 if(process.argv.includes('--projects')){

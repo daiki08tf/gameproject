@@ -29,7 +29,8 @@
 import { state } from './state.js';
 import { findStage, trailView, trailOutcome } from './data/stages.js';
 import { ENEMY_TYPES } from './data/enemies.js';
-import { getItem, RARITY, rarityIndex } from './data/equipment.js';
+import { getItem, RARITY, rarityIndex, baseItemId } from './data/equipment.js';
+import { regionalFieldTarget, regionalClearCandidates, rollRegionalClearLoot } from './data/regionalLoot.js';
 import { getRune } from './data/runes.js';
 import { SETTLEMENT_MATERIALS } from './data/settlement.js';
 import { DAMAGE_BUCKET, ECONOMY, ABYSS_EXPANSION_LAYER, WEAPON_CODEX_LAYER, CAPS_LAYER, BOSS_AI_LAYER, resolveBossAIProfile, TEXT_BATTLE_LAYER, HUNT_LAYER } from './data/balance.js';
@@ -89,6 +90,7 @@ export class BattleEngine {
       }
     }
     this.chapter = found.chapter;
+    this._regionalRematch = !!regionalFieldTarget(this.chapter, this.stage) && state.isStageCleared(this.stage.id);
     this.blessing = this.stage.isAbyss ? getBlessing(blessingId) : null;
     this._abyssReviveUsed = false;
     // Session 8 — 生きた世界の気象。worldClimate patchが未ロードの環境
@@ -294,6 +296,7 @@ export class BattleEngine {
     try {
       const foe = this._spawnEnemy(type);
       foe.rank = 'rare';
+      foe.trailPathId = this.trailPath.id;
       foe.rareIdentity = true;
       foe.hp = foe.maxHp = Math.ceil(foe.maxHp * this.trailPath.hp);
       foe.atk = Math.ceil(foe.atk * this.trailPath.atk);
@@ -1753,6 +1756,15 @@ export class BattleEngine {
 
   _grantKillRewards(enemy) {
     enemy._rewardsGranted = true;
+    if (this._regionalRematch && !enemy.boss) {
+      if (enemy.trailPathId && enemy.trailPathId === this.trailPath?.id) {
+        this._regionalTrailDefeated = enemy.trailPathId;
+      } else if (enemy.rank === 'rare' || enemy.rareIdentity || enemy.roamerId) {
+        this._regionalRare = true;
+      } else if (enemy.elite || enemy.rank === 'elite' || enemy.genericElite) {
+        this._regionalElite = true;
+      }
+    }
     const expRes = state.gainExp(Math.round(enemy.xp * this._expMult()));
     const goldGain = state.gainGold(Math.round(enemy.gold * this._goldMult()));
     this.runExp += expRes.gained;
@@ -2485,6 +2497,33 @@ export class BattleEngine {
     return this.finalResult;
   }
 
+  // A separate clear-only opportunity. Never replaces a normal kill drop.
+  _grantRegionalClearLoot(trail, rng = Math.random) {
+    const candidates = regionalClearCandidates(this.chapter, this.stage, trail, {
+      pathId: this._regionalTrailDefeated, rare: this._regionalRare, elite: this._regionalElite,
+    });
+    const drops = rollRegionalClearLoot(candidates, rng);
+    for (const row of drops) {
+      state.consumeLastWeaponInstanceId?.();
+      state.consumeLastGearInstanceId?.();
+      const previous = state.data.inventory[row.id] || 0;
+      state.addItem(row.id, 1, {
+        chapter: this.chapter.num, itemPowerTarget: this.stage.itemPowerTarget,
+        boss: !!this.stage.boss, elite: row.key === 'brook' || row.key === 'ridge',
+        locTags: this.stage.locTags || this.chapter.locTags || null,
+        dropRegionTags: this.stage.dropRegionTags || [],
+      });
+      const weapon = state.consumeLastWeaponInstanceId?.();
+      const gear = state.consumeLastGearInstanceId?.();
+      const acquired = [weapon, gear].find(id => id && baseItemId(id) === row.id && state.data.inventory[id] > 0)
+        || (state.data.inventory[row.id] > previous ? row.id : null);
+      if (!acquired) throw new Error('Regional loot missing from inventory: ' + row.id);
+      this.runItems.push(acquired);
+      state.data.trailJournal[this.chapter.id].lootMask |= row.bit;
+      state.save();
+    }
+  }
+
   // 戦闘終了時の報酬・セーブ処理（旧battle.js _endRun()と同一のstate呼び出し）
   _finishBattle(cleared, retreated) {
     if (this.over) return;
@@ -2532,6 +2571,7 @@ export class BattleEngine {
             state.save();
           }
           firstClear = res.wasFirstClear;
+          if (trail && this._regionalRematch && !firstClear) this._grantRegionalClearLoot(trail);
           if (firstClear && this.stage.firstClear && this.stage.firstClear.itemId) {
             const rewardId=this.stage.firstClear.itemId;
             const seq=state.data.nextInstanceSeq;

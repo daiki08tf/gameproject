@@ -32,3 +32,8 @@ test('chapter trails retain both routes, rare encounters and one-time bonuses af
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--trails'],{encoding:'utf8',timeout:90000}),/Trail checks passed: 48 chapters/);
 });
+
+test('regional loot rewards all 48 chapters through the existing gear pipeline',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-loot'],{encoding:'utf8',timeout:90000}),/Regional loot checks passed: 48 chapters, 288 real drops/);
+});

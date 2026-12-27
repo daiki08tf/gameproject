@@ -246,6 +246,7 @@ function statLine(item, id) {
     const enhLv = state.weaponEnhanceLevel(id);
     if (enhLv > 0) parts.push(`強化Lv.${enhLv}（+${enhLv * 5}%）`);
   }
+  if (item.regionalLoot) parts.push('第' + item.regionalLoot.chapter + '章限定・' + item.regionalLoot.source + (['brook','ridge'].includes(item.regionalLoot.key) ? '／希少個体討伐' : ''));
   if (item.requiredLevel) parts.push(`必要Lv.${item.requiredLevel}`);
   if (item.element && ELEMENT_LABEL[item.element]) parts.push(ELEMENT_LABEL[item.element]);
   if (item.implicit?.desc) parts.push(`【特性】${item.implicit.desc}`);
