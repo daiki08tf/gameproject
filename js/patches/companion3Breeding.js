@@ -35,6 +35,7 @@ state.companionBreedingCost=function companionBreedingCost(aId,bId){
 };
 state.canBreedCompanions=function canBreedCompanions(parentAId,parentBId){
   ensureBreedingShape();
+  if(this.isRegionalExpeditionMember?.(parentAId)||this.isRegionalExpeditionMember?.(parentBId))return{ok:false,reason:"busy"};
   if(!parentAId||!parentBId||parentAId===parentBId)return{ok:false,reason:'parents'};
   const a=this.getCompanion(parentAId),b=this.getCompanion(parentBId);
   if(!a||!b)return{ok:false,reason:'missing'};

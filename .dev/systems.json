@@ -349,6 +349,9 @@
       "id": "settlement",
       "title": "Settlement hub / incidents / seasons / ranch UI",
       "paths": [
+        "js/data/regionalExpeditions.js",
+        "js/patches/regionalExpeditionRuntime.js",
+        "js/patches/regionalExpeditionUi.js",
         "js/data/settlement",
         "js/patches/settlement",
         "js/data/ch1Rumor",

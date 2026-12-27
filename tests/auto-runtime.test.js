@@ -57,3 +57,8 @@ test('regional challenges add 144 optional real boss encounters, exclusive equip
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-challenges'],{encoding:'utf8',timeout:120000}),/Regional challenge checks passed: 48 chapters, 144 boss clears, 144 equipment rewards, 288 phase transitions/);
 });
+
+test('regional expeditions add all 48 local dispatch boards and trade routes with exclusive participants, exact credits and reload',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-expeditions'],{encoding:'utf8',timeout:120000}),/Regional expedition checks passed: 48 chapters, 144 dispatches, 48 routes, 144 trades/);
+});

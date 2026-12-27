@@ -56,7 +56,7 @@ state.activeCompanions=function activeCompanions(){return this.activeCompanionId
 // Backward-compatible aliases: slot 1 remains the "active companion" for older integrations.
 state.activeCompanionId=function activeCompanionId(){return this.data.companionParty[0]||null;};
 state.activeCompanion=function activeCompanion(){return this.getCompanion(this.activeCompanionId());};
-state.setCompanionSlot=function setCompanionSlot(slot, instanceId){if(!Number.isInteger(slot)||slot<0||slot>=PARTY_SIZE)return false;if(instanceId!=null&&!this.data.companionInstances[instanceId])return false;if(instanceId){for(let i=0;i<PARTY_SIZE;i++){if(i!==slot&&this.data.companionParty[i]===instanceId)this.data.companionParty[i]=null;}}this.data.companionParty[slot]=instanceId||null;this.save();return true;};
+state.setCompanionSlot=function setCompanionSlot(slot, instanceId){if(!Number.isInteger(slot)||slot<0||slot>=PARTY_SIZE)return false;if(instanceId!=null&&(this.isRegionalExpeditionMember?.(instanceId)||!this.data.companionInstances[instanceId]))return false;if(instanceId){for(let i=0;i<PARTY_SIZE;i++){if(i!==slot&&this.data.companionParty[i]===instanceId)this.data.companionParty[i]=null;}}this.data.companionParty[slot]=instanceId||null;this.save();return true;};
 state.setActiveCompanion=function setActiveCompanion(instanceId){return this.setCompanionSlot(0,instanceId);};
 
 state.gainCompanionExp=function gainCompanionExp(amount,instanceId=this.activeCompanionId()){const inst=instanceId&&this.data.companionInstances[instanceId];if(!inst||amount<=0)return{gained:0,leveledUp:false};const gained=Math.max(1,Math.round(amount));inst.exp+=gained;let leveledUp=false;while(inst.exp>=companionExpToNext(inst.level)){inst.exp-=companionExpToNext(inst.level);inst.level+=1;leveledUp=true;}this.save();return{gained,leveledUp,level:inst.level};};
@@ -70,7 +70,7 @@ state.gainPartyCompanionExp=function gainPartyCompanionExp(amount){const out=[];
   }
   return out;};
 state.releaseCompanion = function releaseCompanion(instanceId) {
-  if (!this.data.companionInstances[instanceId]) return false;
+  if (this.isRegionalExpeditionMember?.(instanceId)||!this.data.companionInstances[instanceId]) return false;
   if (this.activeCompanionId() === instanceId) this.data.companionParty[0] = null;
   for (let i = 1; i < PARTY_SIZE; i++) if (this.data.companionParty[i] === instanceId) this.data.companionParty[i] = null;
   delete this.data.companionInstances[instanceId];

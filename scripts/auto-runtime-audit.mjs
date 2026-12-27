@@ -759,6 +759,164 @@ if(process.argv.includes('--regional-commissions')){
   console.log('Regional commission checks passed: 48 chapters, 288 quests, 192 contracts, 144 events, '+battles+' real clears, repeat/cancel/reload and UI');
   process.exit();
 }
+if(process.argv.includes('--regional-expeditions')){
+  const {REGIONAL_EXPEDITION_REGIONS:R}=await import('../js/data/regionalExpeditions.js');
+  const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');
+  const {finalStageOf}=await import('../js/data/stages.js');
+  const {renderRegionalExpeditionBoard,renderRegionalTradeBoard}=await import('../js/patches/regionalExpeditionUi.js');
+  assert.equal(R.length,48);
+  assert.equal(new Set(R.flatMap(r=>r.missions.map(m=>m.name))).size,144);
+  assert.equal(new Set(R.flatMap(r=>r.offers.map(m=>m.name))).size,144);
+  assert.equal(new Set(R.map(r=>r.route.name)).size,48);
+  const fields={gold:'gold',essence:'weaponEssence',manastone:'manastone'};
+  const funds=()=>({gold:state.data.gold,essence:state.data.weaponEssence,manastone:state.data.manastone,materials:{...state.data.settlementMaterials}});
+  function delta(before,cost={},reward={}){
+    const after=funds();
+    for(const k of Object.keys(fields))assert.equal(after[k],before[k]-(cost[k]||0)+(reward[k]||0),k);
+    for(const k of Object.keys(before.materials))assert.equal(after.materials[k],before.materials[k]-(cost.materials?.[k]||0)+(reward.materials?.[k]||0),k);
+  }
+  function setup(){
+    state.data=JSON.parse(initial);
+    state.data.gold=10000000;state.data.manastone=100000;state.data.weaponEssence=100000;
+    state.data.settlementMaterials={wood:10000,ore:10000,hide:10000,veilstone:10000};
+    Object.assign(state.data.settlementBuildings,{hall:15,ranch:10,market:10});
+    state.data.ranchFacilities={...state.data.ranchFacilities,research:4,training:5,incubator:2};
+  }
+  function open(n,marks=7){
+    const ch=CHAPTERS.find(c=>c.id==='ch'+n);
+    state.recordStageResult(finalStageOf(ch).id,true);
+    state.data.trailJournal ||= {};state.data.trailJournal[ch.id]={clues:3,marks};
+  }
+  function reload(){state.save();state.data=state._load();}
+  function step(n){for(let i=0;i<n;i++)state.advanceSettlementCycle();}
+  let missions=0,trades=0,routes=0;
+  for(const r of R){
+    setup();const n=r.chapter;
+    const local=regionalCompanionRegion(n).wild.map(c=>state.createCompanion(c.id));
+    assert.equal(local.filter(Boolean).length,3);
+    assert.equal(state.regionalExpeditionStatus(n).missions.filter(m=>m.unlocked).length,0);
+    assert.equal(state.data.settlementBuildings.__settlement3?.regionalExpeditions,undefined);
+    open(n,0);
+    assert.deepEqual(state.regionalExpeditionStatus(n).missions.map(m=>m.unlocked),[true,false,false]);
+    state.data.trailJournal['ch'+n].marks=3;
+    assert.deepEqual(state.regionalExpeditionStatus(n).missions.map(m=>m.unlocked),[true,true,false]);
+    state.data.trailJournal['ch'+n].marks=7;
+    assert.ok(state.regionalExpeditionStatus(n).missions.every(m=>m.unlocked));
+    assert.ok(!state.secureRegionalTradeRoute(n).ok);
+    for(const m of r.missions){
+      const members=local.slice(0,m.min===2?2:1);
+      const q=state.quoteRegionalExpedition(n,m.id,members);
+      assert.ok(q.ok,JSON.stringify(q));assert.ok(q.bonus>=2);
+      assert.ok(!state.quoteRegionalExpedition(n,m.id,[local[0],local[0]]).ok);
+      assert.ok(!state.quoteRegionalExpedition(n,m.id,['missing']).ok);
+      const before=funds(),startCycle=state.settlementSeasonState().cycle;
+      const d=state.dispatchRegionalExpedition(n,m.id,members);assert.ok(d.ok);
+      delta(before,q.cost);
+      assert.equal(d.run.targetCycle,startCycle+m.cycles);
+      assert.deepEqual(d.run.reward,q.reward);
+      assert.ok(!state.dispatchRegionalExpedition(n,m.id,members).ok);
+      assert.ok(!state.claimRegionalExpedition(d.run.id).ok);
+      for(const id of members){
+        assert.ok(state.isRegionalExpeditionMember(id));
+        assert.ok(!state.setCompanionSlot(0,id));
+        assert.ok(!state.releaseCompanion(id));
+        assert.ok(!state.canBreedCompanions(id,local[2]).ok);
+        assert.ok(!state.canCreateBreedingEgg(id,local[2]).ok);
+        assert.ok(!state.startRanchExpedition([id],'meadow').ok);
+        assert.ok(!state.setRanchTrainee(0,id));
+        assert.ok(!state.settlementExpeditionAgents().some(a=>a.refId===id));
+      }
+      reload();assert.deepEqual(state.regionalExpeditionRuns()[0].reward,q.reward);
+      step(m.cycles-1);assert.equal(state.regionalExpeditionRuns()[0].remaining,1);
+      assert.ok(!state.claimRegionalExpedition(d.run.id).ok);step(1);
+      assert.ok(!state.cancelRegionalExpedition(d.run.id).ok);
+      const exp=members.map(id=>({lv:state.getCompanion(id).instance.level,exp:state.getCompanion(id).instance.exp}));
+      const beforeClaim=funds(),claim=state.claimRegionalExpedition(d.run.id);assert.ok(claim.ok);delta(beforeClaim,{},q.reward);
+      members.forEach((id,i)=>{
+        const c=state.getCompanion(id).instance;
+        assert.ok(c.level>exp[i].lv||c.exp>exp[i].exp);
+        assert.ok(c.memories.some(t=>t.includes(m.name)));
+        assert.ok(!state.isRegionalExpeditionMember(id));
+      });
+      assert.ok(!state.claimRegionalExpedition(d.run.id).ok);missions++;
+      let status=state.regionalExpeditionStatus(n);
+      assert.ok(status.discovered);assert.equal(status.offers.find(x=>x.id===m.id).credits,1);
+      if(!status.secured){const b=funds();assert.ok(state.secureRegionalTradeRoute(n).ok);delta(b,r.route.cost);assert.ok(!state.secureRegionalTradeRoute(n).ok);routes++;}
+      const o=r.offers.find(x=>x.id===m.id),b=funds();
+      assert.ok(state.buyRegionalTradeOffer(n,o.id).ok);delta(b,o.cost,o.reward);
+      assert.ok(!state.buyRegionalTradeOffer(n,o.id).ok);trades++;
+      reload();status=state.regionalExpeditionStatus(n);
+      assert.equal(status.offers.find(x=>x.id===m.id).credits,0);
+      assert.equal(status.offers.find(x=>x.id===m.id).purchased,1);
+      assert.ok(!state.claimRegionalExpedition(d.run.id).ok);
+    }
+  }
+  setup();for(let n=1;n<=4;n++)open(n);
+  const c=Array.from({length:9},()=>state.createCompanion('slime'));
+  state.setCompanionSlot(0,c[0]);state.toggleCompanionFavorite(c[1]);state.setRanchTrainee(0,c[2]);
+  assert.ok(state.dispatchSettlementExpedition('nearSurvey',['companion:'+c[3]]).ok);
+  assert.ok(state.startRanchExpedition([c[4]],'meadow').ok);
+  for(let i=0;i<5;i++)assert.ok(!state.quoteRegionalExpedition(1,'gather',[c[i]]).ok);
+  for(const [i,lv,max] of [[1,1,1],[2,5,2],[3,10,3]]){
+    state.data.settlementBuildings.ranch=lv;
+    assert.equal(state.regionalExpeditionCapacity(),max);
+    assert.ok(state.dispatchRegionalExpedition(i,'gather',[c[4+i]]).ok);
+    assert.equal(state.regionalExpeditionRuns().length,max);
+  }
+  assert.equal(state.dispatchRegionalExpedition(4,'gather',[c[8]]).reason,'capacity');
+  const run=state.regionalExpeditionRuns()[0],cash=funds();
+  assert.ok(state.cancelRegionalExpedition(run.id).ok);delta(cash);
+  assert.ok(!state.cancelRegionalExpedition(run.id).ok);
+  assert.ok(!state.isRegionalExpeditionMember(c[5]));
+  assert.ok(state.dispatchRegionalExpedition(1,'gather',[c[5]]).ok);
+  step(2);assert.ok(state.resolveSettlementExpedition().ok);
+  for(const r of state.regionalExpeditionRuns())assert.ok(state.claimRegionalExpedition(r.id).ok);
+  assert.ok(state.dispatchRegionalExpedition(1,'gather',[c[5]]).ok);step(2);
+  assert.ok(state.claimRegionalExpedition(state.regionalExpeditionRuns()[0].id).ok);
+  assert.equal(state.regionalExpeditionStatus(1).offers[0].credits,2);
+  assert.ok(state.secureRegionalTradeRoute(1).ok);
+  assert.ok(state.buyRegionalTradeOffer(1,'gather').ok);assert.ok(state.buyRegionalTradeOffer(1,'gather').ok);
+  assert.ok(!state.buyRegionalTradeOffer(1,'gather').ok);
+  state.data.gold=0;const snapshot=JSON.stringify(state.data.settlementBuildings.__settlement3?.regionalExpeditions);
+  assert.ok(!state.dispatchRegionalExpedition(1,'gather',[c[5]]).ok);
+  assert.equal(JSON.stringify(state.data.settlementBuildings.__settlement3?.regionalExpeditions),snapshot);
+
+  // Exercise actual UI event listeners, not a parallel implementation.
+  setup();open(1);const member=state.createCompanion(regionalCompanionRegion(1).wild[0].id);
+  function node(tag='div'){
+    const e={tag,children:[],style:{},dataset:{},value:'',textContent:'',listeners:{},
+      appendChild(x){this.children.push(x);return x;},setAttribute(){},addEventListener(k,fn){this.listeners[k]=fn;},
+      remove(){}};
+    Object.defineProperty(e,'innerHTML',{set(){e.children=[];}});
+    return e;
+  }
+  const orig=document.createElement;document.createElement=node;
+  const flatten=node=>[node,...node.children.flatMap(flatten)];
+  const board=renderRegionalExpeditionBoard(node()),all=()=>flatten(board);
+  const pick=all().filter(x=>x.tag==='select')[1];
+  pick.value=member;pick.listeners.change();
+  const dispatch=all().find(x=>x.textContent==='派遣する');assert.equal(dispatch.disabled,false);dispatch.listeners.click();
+  const start=state.settlementSeasonState().cycle;
+  const engine=new BattleEngine(CHAPTERS[0].stages[0].id);
+  engine.player.hp=engine.player.maxHp=engine.player.atk=engine.player.mag=1e11;
+  for(let i=0;i<200&&!engine.over;i++){
+    if(!engine.aliveEnemies.length)engine.beginNextEncounter();
+    engine.advanceTurn(chooseCommand(engine,null,'custom'));
+  }
+  assert.ok(engine.finalResult?.cleared);
+  state.rollWorld2ClearRewards(engine.stage,{rng:()=>.99}); // TextBattleScreen's existing post-clear step.
+  assert.ok(state.settlementSeasonState().cycle>start);
+  while(!state.regionalExpeditionRuns()[0].ready)step(1); // A fresh render mirrors reopening the settlement.
+  const returning=renderRegionalExpeditionBoard(node());
+  flatten(returning).find(x=>x.textContent==='帰還・報酬受取').listeners.click();
+  const trade=renderRegionalTradeBoard(node());
+  flatten(trade).find(x=>x.textContent==='交易路を安全化').listeners.click();
+  const buy=flatten(trade).find(x=>x.textContent==='取引する');assert.equal(buy.disabled,false);buy.listeners.click();
+  assert.equal(state.regionalExpeditionStatus(1).offers[0].credits,0);
+  document.createElement=orig;
+  console.log('Regional expedition checks passed: 48 chapters, '+missions+' dispatches, '+routes+' routes, '+trades+' trades, affinity, concurrency, legacy isolation, reload and UI');
+  process.exit();
+}
 if(process.argv.includes('--regional-challenges')){
   const {REGIONAL_CHALLENGES,REGIONAL_CHALLENGE_EQUIPMENT,regionalChallengesForChapter,regionalChallengeUnlocked}=await import('../js/data/regionalChallenges.js');
   const {findStage,finalStageOf}=await import('../js/data/stages.js');
@@ -1417,7 +1575,7 @@ if(process.argv.includes('--smoke')){
   const {renderMarket}=await import('../js/patches/settlementMarketUi.js');
   const lookup=document.getElementById;
   let submit;
-  const panel={innerHTML:'',querySelectorAll:sel=>sel==='[data-boss-order]'?
+  const panel={...fakeEl(),innerHTML:'',querySelectorAll:sel=>sel==='[data-boss-order]'?
     [{dataset:{bossOrder:'48-8'},addEventListener:(ev,fn)=>{submit=fn;}}]:[]};
   document.getElementById=id=>id==='settlementMarketContent'?panel:lookup(id);
   renderMarket();
