@@ -77,3 +77,8 @@ test('regional rumor network has all 384 stories, both outcomes, gated hearing a
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-rumors'],{encoding:'utf8',timeout:120000}),/Regional rumor checks passed: 384 threads, 3456 dialogue slots, 768 branch resolutions/);
 });
+
+test('regional sagas connect four regions, preserve all local rumors and validate all four endings per story',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-sagas'],{encoding:'utf8',timeout:120000}),/Regional saga checks passed: 36 stories, 432 unique episode texts, 144 endings, 1008 episode reads, 144 memoirs/);
+});

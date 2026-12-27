@@ -37,6 +37,10 @@ export function renderRegionalRumorBoard(root,chapter=null){
      add(c,'summary',r.category+' ／ '+(r.unlocked?r.name.replace(/^噂：/,''):'まだ知らない話')+' ／ '+labels[r.state]);
      if(!r.unlocked){line(c,'地域の通常ステージを'+r.stage+'つ初制覇すると発生');continue;}
      line(c,'証言：'+r.reliability);
+     if(r.entries.some(e=>e.id==='opening'&&e.heard)){
+       const related=state.regionalSagaLinks?.(n,r.id)||[];
+       for(const saga of related)line(c,'広域伝承につながる噂：「'+saga.title+'」'+(saga.complete?'（完結済み）':'（第'+saga.origin+'章起点・長編物語帳から追跡）'));
+     }
      for(const e of r.entries){
        const row=add(c,'div','','forge-card-sub');row.style.margin='8px 0';row.style.lineHeight='1.65';
        add(row,'div',e.source);

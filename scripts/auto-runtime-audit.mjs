@@ -27,6 +27,153 @@ const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
 
+
+if(process.argv.includes('--regional-sagas')){
+  const {REGIONAL_SAGAS:S,regionalSagaEpisode,regionalSagasForChapter}=await import('../js/data/regionalSagas.js');
+  const {regionalRumorsForChapter}=await import('../js/data/regionalRumors.js');
+  const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');
+  const {regionalChallengesForChapter}=await import('../js/data/regionalChallenges.js');
+  const {renderRegionalSagaBoard}=await import('../js/screens/regionalSagaBoard.js');
+  assert.equal(S.length,36);assert.equal(new Set(S.map(s=>s.id)).size,36);
+  assert.equal(new Set(S.map(s=>s.memoir.name)).size,36);
+  assert.equal(S.filter(s=>s.chapters[3]-s.chapters[0]>3).length,12);
+  for(let n=1;n<=48;n++)assert.equal(regionalSagasForChapter(n).length,3);
+  const episodes=S.flatMap(s=>[s.opening,s.second,s.third,s.epilogue,...s.forks.flatMap(f=>f.choices.map(b=>b.episode)),...s.conclusions.map(c=>c.episode)]);
+  assert.equal(episodes.length,432);assert.equal(new Set(episodes.map(e=>e.text)).size,432);
+  assert.ok(S.every(s=>new Set(s.chapters).size===4&&s.chapters.every((n,i)=>i===0||n>s.chapters[i-1])&&s.forks.length===2&&s.forks.every(f=>f.choices.length===2&&f.choices[0].goal.chapter!==f.choices[1].goal.chapter)&&s.conclusions.length===4&&!JSON.stringify(s).includes('undefined')));
+  const normal=n=>CHAPTERS.find(x=>x.id==='ch'+n).stages.filter(x=>/^\d+-\d+$/.test(x.id));
+  // Historical real progress authorities, not preseeded saga flags.
+  function fixture(n){
+    const cid='ch'+n;
+    for(const stage of normal(n))state.data.stageProgress[stage.id]={cleared:true};
+    (state.data.trailJournal||={})[cid]={clues:3,marks:7,seen:63,last:0,lootMask:63,forgeMask:7,rewardMask:15};
+    state.data.companionCodex||={};
+    for(const f of [...regionalCompanionRegion(n).wild,...regionalCompanionRegion(n).hybrids])state.data.companionCodex[f.id]={seen:true};
+    state.data.regionalChallengeRecords||={};
+    for(const d of regionalChallengesForChapter(n))state.data.regionalChallengeRecords[d.id]={clears:1};
+    (state.data.regionalCommissions||={})[cid]={claims:{survey:true}};
+    const meta=state.data.settlementBuildings.__settlement3||={};
+    (((meta.regionalExpeditions||={}).regions)||={})[cid]={completed:{gather:1},secured:true};
+    ((((meta.production||={}).regionalIndustry||={}).regions)||={})[cid]={levels:{refinery:1},delivered:{supply:1}};
+    (((meta.regionalDevelopment||={}).regions)||={})[cid]={projects:{camp:true}};
+  }
+  function hear(lead){
+    if(!state.isRumorEntryHeard(lead.recordId,'opening'))assert.ok(state.hearRegionalRumorEntry(lead.chapter,lead.rumorId,'opening').ok,lead.label);
+  }
+  function solve(lead){
+    const n=lead.chapter,id=lead.rumorId,r=state.regionalRumorStatus(n).find(x=>x.id===id);
+    if(r.reported)return;
+    for(const e of r.entries)if(!e.heard)assert.ok(state.hearRegionalRumorEntry(n,id,e.id).ok);
+    assert.ok(state.selectRegionalRumorBranch(n,id,'a').ok);
+    for(const e of state.regionalRumorStatus(n).find(x=>x.id===id).entries)if(!e.heard)assert.ok(state.hearRegionalRumorEntry(n,id,e.id).ok);
+    assert.ok(state.reportRegionalRumor(n,id).ok);
+  }
+  const row=id=>state.regionalSagaStatus(id);
+  const funds=()=>[state.data.gold||0,state.data.weaponEssence||0,state.data.manastone||0,...['wood','ore','hide','veilstone'].map(k=>state.data.settlementMaterials?.[k]||0)];
+  let routes=0,memoirs=0,readCount=0;
+  for(const s of S)for(const ending of s.conclusions){
+    state.data=JSON.parse(initial);
+    assert.equal(row(s.id).progress,0);assert.ok(!row(s.id).canRead);
+    assert.ok(!state.readRegionalSagaEpisode(s.id,'episode0').ok);
+    assert.ok(!state.selectRegionalSagaChoice(s.id,'first','a').ok);
+    for(const n of s.chapters)fixture(n);
+    const legacy=new Set(state.rumorNotebook().filter(r=>!r.regionalSaga).map(r=>r.id));
+    assert.ok(!row(s.id).canRead);assert.ok(!state.data.world2.discoveries[s.recordId]);
+    for(let i=0;i<6;i++){
+      let r=row(s.id);
+      assert.equal(r.progress,i);
+      const branch=i===2?ending.id[0]:i===4?ending.id[1]:null;
+      if(branch){
+        const key=i===2?'first':'second';assert.equal(r.nextChoice.key,key);
+        assert.ok(!r.canRead);assert.ok(!state.readRegionalSagaEpisode(s.id,'episode'+i+'_'+branch).ok);
+        assert.ok(!state.selectRegionalSagaChoice(s.id,key,'invalid').ok);
+        assert.ok(state.selectRegionalSagaChoice(s.id,key,branch).ok);
+        assert.ok(!state.selectRegionalSagaChoice(s.id,key,branch==='a'?'b':'a').ok);
+        state.save();state.data=state._load();r=row(s.id);
+        assert.equal(r.choices[key],branch);
+      }
+      const expected=regionalSagaEpisode(s,i,{first:ending.id[0],second:ending.id[1]});
+      assert.equal(r.next.id,expected.id);assert.ok(!JSON.stringify(r).includes(expected.text),'unread leak '+s.id+' '+i);
+      if(r.next.requirement.type==='lead'){
+        assert.ok(!r.canRead);assert.ok(!state.readRegionalSagaEpisode(s.id,r.next.id).ok);
+        hear(r.next.requirement);r=row(s.id);
+      }
+      assert.ok(r.canRead,JSON.stringify({story:s.id,i,req:r.next.requirement}));
+      const before=funds(),read=state.readRegionalSagaEpisode(s.id,expected.id);
+      assert.ok(read.ok);assert.equal(read.entry.text,expected.text);readCount++;
+      const after=funds(),delta=after.map((v,k)=>v-before[k]);
+      if(i===5){
+        const reward=ending.reward;assert.deepEqual(read.reward,reward);
+        assert.deepEqual(delta,[reward.gold,reward.essence,reward.manastone,...['wood','ore','hide','veilstone'].map(k=>reward.materials[k]||0)]);
+      }else{assert.deepEqual(delta,[0,0,0,0,0,0,0]);assert.equal(read.reward,null);}
+      assert.ok(!state.readRegionalSagaEpisode(s.id,expected.id).ok);assert.deepEqual(funds(),after);
+      assert.ok(state.isRumorEntryHeard(s.recordId,expected.id));
+      assert.equal(row(s.id).progress,i+1);
+    }
+    routes++;
+    let r=row(s.id);assert.ok(r.complete);assert.equal(r.outcome.id,ending.id);assert.equal(r.entries.at(-1).text,ending.episode.text);
+    assert.ok(!r.canRead);assert.equal(r.next.id,'epilogue');assert.ok(!state.readRegionalSagaEpisode(s.id,'epilogue').ok);
+    assert.equal(state.regionalSagaLoreCollection().length,0);
+    for(const n of s.chapters){assert.equal(state.regionalSagaResolvedCount(n),1);assert.equal(state.regionalDevelopmentStatus(n).categories.find(x=>x.id==='saga').points,2);}
+    solve(s.leads[0]);assert.ok(row(s.id).canRead);
+    const before=funds(),ep=state.readRegionalSagaEpisode(s.id,'epilogue');
+    assert.ok(ep.ok);assert.equal(ep.memoir.name,s.memoir.name);assert.equal(ep.entry.text,s.epilogue.text);
+    assert.deepEqual(funds(),before);assert.ok(!state.readRegionalSagaEpisode(s.id,'epilogue').ok);memoirs++;readCount++;
+    state.save();state.data=state._load();r=row(s.id);assert.equal(r.progress,7);assert.ok(r.collected);assert.equal(r.outcome.id,ending.id);
+    assert.equal(state.regionalSagaLoreCollection().length,1);assert.equal(state.regionalSagaLoreCollection()[0].ending,ending.id);
+    assert.ok(!r.next);assert.ok(!state.selectRegionalSagaChoice(s.id,'second','a').ok);
+    const note=state.rumorNotebook(),ids=new Set(note.map(x=>x.id));assert.ok([...legacy].every(id=>ids.has(id)));
+    assert.equal(note.find(x=>x.id===s.recordId).rumorState,'resolved');
+    assert.ok(!state.unheardRumorLines().some(e=>e.recordId===s.recordId));
+    assert.ok(state.regionalSagaLinks(s.leads[0].chapter,s.leads[0].rumorId).some(x=>x.id===s.id&&x.complete));
+  }
+  // All 36 can coexist in a single save without collisions and legacy progress persists.
+  state.data=JSON.parse(initial);for(let n=1;n<=48;n++)fixture(n);
+  const oldSave=JSON.stringify({inventory:state.data.inventory,stageProgress:state.data.stageProgress,trailJournal:state.data.trailJournal});
+  for(const s of S){
+    for(let i=0;i<6;i++){
+      if(i===2||i===4)assert.ok(state.selectRegionalSagaChoice(s.id,i===2?'first':'second','b').ok);
+      const r=row(s.id);if(r.next.requirement.type==='lead')hear(r.next.requirement);
+      assert.ok(state.readRegionalSagaEpisode(s.id,r.next.id).ok);
+    }
+    solve(s.leads[0]);assert.ok(state.readRegionalSagaEpisode(s.id,'epilogue').ok);
+  }
+  assert.equal(state.regionalSagaLoreCollection().length,36);
+  assert.ok(state.regionalSagaOverview().every(x=>x.status==='collected'&&x.episodes===7));
+  for(let n=1;n<=48;n++)assert.equal(state.regionalSagaResolvedCount(n),3);
+  assert.equal(JSON.stringify({inventory:state.data.inventory,stageProgress:state.data.stageProgress,trailJournal:state.data.trailJournal}),oldSave);
+  state.save();state.data=state._load();assert.equal(state.regionalSagaLoreCollection().length,36);
+  // UI: no text reveal before reading; progression and stale click gates.
+  state.data=JSON.parse(initial);
+  const s=S[0];state.data.stageProgress[normal(1)[0].id]={cleared:true};
+  function node(tag='div'){
+    const e={tag,children:[],style:{},dataset:{},value:'',textContent:'',listeners:{},appendChild(x){this.children.push(x);return x;},setAttribute(){},addEventListener(k,fn){this.listeners[k]=fn;}};
+    Object.defineProperty(e,'innerHTML',{set(){e.children=[];}});return e;
+  }
+  const orig=document.createElement;document.createElement=node;
+  const flatten=n=>[n,...n.children.flatMap(flatten)],board=renderRegionalSagaBoard(node(),1),all=()=>flatten(board);
+  board.open=true;board.listeners.toggle();
+  assert.ok(!all().some(e=>e.textContent===s.opening.text));
+  all().find(e=>e.textContent==='関連する噂を聞く').listeners.click();
+  assert.ok(!all().some(e=>e.textContent===s.opening.text));
+  all().find(e=>e.textContent==='証言・調査記録を読む').listeners.click();
+  assert.ok(all().some(e=>e.textContent===s.opening.text));assert.ok(!row(s.id).canRead);
+  assert.ok(all().find(e=>e.textContent==='証言・調査記録を読む').disabled);
+  for(const stage of normal(2).slice(0,2))state.data.stageProgress[stage.id]={cleared:true};
+  board.listeners.toggle();all().find(e=>e.textContent==='関連する噂を聞く').listeners.click();
+  all().find(e=>e.textContent==='証言・調査記録を読む').listeners.click();
+  all().find(e=>e.textContent===s.forks[0].choices[0].name+'を選ぶ').listeners.click();
+  assert.equal(row(s.id).choices.first,'a');assert.ok(!row(s.id).canRead);
+  assert.ok(!all().some(e=>e.textContent===s.forks[0].choices[0].episode.text));
+  fixture(2);board.listeners.toggle();
+  assert.ok(row(s.id).canRead);all().find(e=>e.textContent==='証言・調査記録を読む').listeners.click();
+  assert.ok(all().some(e=>e.textContent===s.forks[0].choices[0].episode.text));
+  assert.ok(!all().some(e=>e.textContent===s.forks[0].choices[1].episode.text));
+  document.createElement=orig;
+  console.log('Regional saga checks passed: 36 stories, 432 unique episode texts, '+routes+' endings, '+readCount+' episode reads, '+memoirs+' memoirs; cross-region gates, independent choices, UI, one-time rewards, coexistence and reload');
+  process.exit();
+}
+
 if(process.argv.includes('--regional-rumors')){
   const {REGIONAL_RUMORS:R,regionalRumorsForChapter,regionalRumorSmalltalk}=await import('../js/data/regionalRumors.js');
   const {regionalCompanionRegion}=await import('../js/data/regionalCompanions.js');

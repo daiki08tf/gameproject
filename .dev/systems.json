@@ -400,7 +400,11 @@
         "js/patches/rumorHearing",
         "js/data/regionalRumors.js",
         "js/patches/regionalRumorRuntime.js",
-        "js/screens/regionalRumorBoard.js"
+        "js/screens/regionalRumorBoard.js",
+        "js/data/regionalSagaStories.js",
+        "js/data/regionalSagas.js",
+        "js/patches/regionalSagaRuntime.js",
+        "js/screens/regionalSagaBoard.js"
       ],
       "docs": [
         "OBSERVED_BRANCHES_MULTIVERSE_ROADMAP.md",

@@ -41,7 +41,7 @@ export function renderRegionalDevelopmentBoard(root,chapter=null,{onChange}={}){
     const n=central?selectedChapter:chapter,s=state.regionalDevelopmentStatus(n);if(!s)return;
     if(!central)summary.textContent='地域開拓・名声 '+s.rankName+' ／ 名声 '+s.reputation;
     line(content,s.region.theme+' ／ '+s.rankName+' Lv.'+s.rank+'/5 ／ 名声 '+s.reputation+'/'+s.maxReputation);
-    line(content,'名声は本編・探索・依頼・装備収集・仲間・強敵・遠征・交易・地域産業・噂の実績から算出します。名声は消費せず、過去の実績も反映されます。');
+    line(content,'名声は本編・探索・依頼・装備収集・仲間・強敵・遠征・交易・地域産業・噂・広域伝承の実績から算出します。名声は消費せず、過去の実績も反映されます。');
     const reputation=add(content,'details');add(reputation,'summary','名声の内訳');
     for(const r of s.categories)line(reputation,r.label+' '+r.points+'/'+r.max);
     if(message)line(content,message);

@@ -58,6 +58,7 @@ function progress(n){
     {id:'expedition',label:'遠征・交易',points:expedition*2+Number(exp.secured)*5+trades,max:20},
     {id:'industry',label:'地域産業・出荷',points:lv*2+delivery*2,max:26},
     {id:'rumor',label:'地域の噂の解決',points:(state.regionalRumorResolvedCount?.(n)||0)*2,max:16},
+    {id:'saga',label:'広域伝承の完結',points:(state.regionalSagaResolvedCount?.(n)||0)*2,max:6},
   ];
   const level=id=>industry.facilities.find(f=>f.id===id)?.level||0;
   const conditions={

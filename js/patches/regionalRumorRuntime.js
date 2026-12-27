@@ -26,6 +26,7 @@ function read(n){
    delivery:Number(['supply','works','specialty','network'].some(k=>num(ind?.delivered?.[k])>0)),
    rank,quest:q.quests.filter(x=>x.claimed).length,warden:done('warden'),vault:done('vault')};
 }
+state.regionalRumorProgress=function(n){return read(n);};
 function heard(rec,id){return !!state.isRumorEntryHeard?.(rec.id,id);}
 function eligible(goal,p){return num(p[goal.key])>=goal.target;}
 function reconcile(def,p){

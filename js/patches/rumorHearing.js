@@ -38,6 +38,7 @@ state.unheardRumorLines = function unheardRumorLines({regionalChapter=null,focus
   const heard = heardMap();
   const out = [];
   for (const rec of (regionalChapter!==null?this.syncRegionalRumors?.(regionalChapter):this.rumorNotebook?.()) || []) {
+    if (rec.regionalSaga) continue; // Long-form stories advance only through their journal.
     if (rec.regionalRumor&&regionalChapter===null&&rec.id!==focusRecordId) continue;
     if (focusRecordId&&rec.id!==focusRecordId) continue;
     if (!Array.isArray(rec.entries) || !rec.entries.length) continue;
