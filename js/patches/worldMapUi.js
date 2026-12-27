@@ -24,6 +24,7 @@ import {
   WORLD_MAP_RUMOR_BADGES,
 } from '../data/worldMapLayout.js';
 import { computeWorldMapVisibility, worldMapNodeRegionId, WORLD3_REGIONS } from '../data/worldMapVisibility.js';
+import { makeWorldMapArtScene, rasterSize, drawWorldMapArt, worldMapLabelLayout } from '../ui/worldMapArt.js';
 import { SESSION8_RUMOR_THREADS } from '../data/rumorNetwork2.js';
 import { Audio_ } from '../audio.js';
 import { showToast } from './toastFeedback.js';
@@ -34,6 +35,7 @@ const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt
 const NODE_BY_ID = new Map(WORLD_MAP_NODES.map((n) => [n.id, n]));
 const REGION_BY_ID = new Map(WORLD3_REGIONS.map((r) => [r.id, r]));
 let activeRegionId = null;
+let mapZoom = 'detail'; // session-only display preference; never a save field
 
 function ensureStyles() {
   if (document.querySelector('link[data-world-map-style]')) return;
@@ -174,39 +176,50 @@ export function renderWorldMap() {
   const visibleIds = new Set(visible.map((n) => n.id));
 
   /* viewBox — 表示ノードの範囲へ裁ち落とす（地図は知っている分だけ） */
-  const PAD = 90;
+  const PAD = 73;
   const xs = visible.map((n) => n.x), ys = visible.map((n) => n.y);
-  const x0 = Math.max(0, Math.min(...xs) - PAD), y0 = Math.max(0, Math.min(...ys) - PAD);
-  const w = Math.max(320, Math.max(...xs) - Math.min(...xs) + PAD * 2);
-  const h = Math.max(300, Math.max(...ys) - Math.min(...ys) + PAD * 2);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const w = Math.max(330, maxX - minX + PAD * 2);
+  const h = Math.max(300, maxY - minY + PAD * 2);
+  const x0 = Math.floor((minX + maxX - w) / 2), y0 = Math.floor((minY + maxY - h) / 2);
+  const bounds = { x0, y0, w, h };
 
   const parts = [];
-  parts.push(`<svg viewBox="${x0} ${y0} ${w} ${h}" class="worldmap-svg" role="img" aria-label="${esc(region?.name || '世界地図')}">`);
+  const roads = [];
+  parts.push(`<svg viewBox="${x0} ${y0} ${w} ${h}" class="worldmap-svg" role="group" aria-label="${esc(region?.name || '世界地図')}">`);
+  function road(a,b,branch,faint) {
+    roads.push({a,b,branch,faint});
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,trim=Math.min(20,len*.27);
+    const x1=a.x+dx/len*trim,y1=a.y+dy/len*trim,x2=b.x-dx/len*trim,y2=b.y-dy/len*trim;
+    parts.push(`<path d="M${x1} ${y1} L${x2} ${y2}" class="wm-road-base${faint?' wm-road-faint':''}"/><path d="M${x1} ${y1} L${x2} ${y2}" class="wm-road${branch?' wm-road-branch':''}${faint?' wm-road-faint':''}"/>`);
+  }
 
   /* 本編街道 — 表示ノード間の分節だけを引く（未来の道は存在しない） */
-  const routePts = ['settlement', ...WORLD_MAP_MAIN_ROUTE].filter((id) => visibleIds.has(id));
+  const routePts = ['settlement', ...WORLD_MAP_MAIN_ROUTE];
   for (let i = 1; i < routePts.length; i += 1) {
     const a = NODE_BY_ID.get(routePts[i - 1]), b = NODE_BY_ID.get(routePts[i]);
-    if (!a || !b) continue;
-    const frontier = model.nodes.get(b.id)?.state === 'frontier';
-    parts.push(`<path d="M${a.x} ${a.y} L${b.x} ${b.y}" class="wm-road${frontier ? ' wm-road-faint' : ''}"/>`);
+    if (!a || !b || !visibleIds.has(a.id) || !visibleIds.has(b.id)) continue;
+    const faint = [a,b].some(n=>['frontier','rumored'].includes(model.nodes.get(n.id)?.state));
+    road(a,b,false,faint);
   }
 
   /* 側道 — 両端が見えている時だけ */
   for (const n of visible) {
     const a = n.anchor ? NODE_BY_ID.get(n.anchor) : null;
     if (a && visibleIds.has(a.id)) {
-      const faint = model.nodes.get(n.id)?.state === 'rumored';
-      parts.push(`<path d="M${a.x} ${a.y} L${n.x} ${n.y}" class="wm-road wm-road-branch${faint ? ' wm-road-faint' : ''}"/>`);
+      const faint = [a,n].some(p=>['frontier','rumored'].includes(model.nodes.get(p.id)?.state));
+      road(a,n,true,faint);
     }
   }
 
-  /* ノード */
+  /* ノードとラベルの位置を分離して、密集地域でも読みやすくする。 */
+  const renderedNodes = [];
   for (const node of visible) {
     const st = model.nodes.get(node.id)?.state || 'open';
     const idx = node.kind === 'town' || node.kind === 'merchant' ? -1 : chapterIndexById(node.id);
     const ch = idx >= 0 ? CHAPTERS[idx] : null;
-    let cls = `wm-node terrain-${node.terrain || 'plain'} kind-${node.kind}`;
+    const unknown = st === 'rumored' || st === 'frontier';
+    let cls = `wm-node terrain-${unknown?'unknown':node.terrain || 'plain'} kind-${unknown?'unknown':node.kind}`;
     let label = node.label;
     let sub = '';
 
@@ -229,16 +242,23 @@ export function renderWorldMap() {
       if (st === 'waiting') sub = '気象待ち';
     }
 
-    const badge = badges[node.id];
-    const badgeHtml = badge ? `<g class="wm-rumor-badge${badge.unheard ? ' wm-unheard' : ''}"><circle cx="${node.x + 14}" cy="${node.y - 16}" r="10" class="wm-badge-dot"/><text x="${node.x + 14}" y="${node.y - 11}" class="wm-badge-text">${badge.unheard || '噂'}</text></g>` : '';
-
+    renderedNodes.push({ node, id:node.id, x:node.x, y:node.y, st, cls, label, sub, unknown, badge:badges[node.id] });
+  }
+  const positions = worldMapLabelLayout(renderedNodes.map(n=>({...n,label:n.label+(n.sub?'・'+n.sub:'')})),bounds);
+  const statesText = {town:'拠点',open:'探索可能',cleared:'踏破済み',frontier:'次の行き先',rumored:'噂・気配',waiting:'気象待ち','field-locked':'探索条件未達',merchant:'商人'};
+  for (const record of renderedNodes) {
+    const {node,st,cls,label,sub,unknown,badge} = record;
+    const {x,y} = node, pos = positions.get(node.id);
+    const badgeHtml = badge ? `<g class="wm-rumor-badge${badge.unheard ? ' wm-unheard' : ''}"><rect x="${x+12}" y="${y-24}" width="20" height="20" class="wm-badge-dot"/><text x="${x+22}" y="${y-10}" class="wm-badge-text">${badge.unheard || '噂'}</text></g>` : '';
+    const marker = unknown ? `<rect x="${x-12}" y="${y-12}" width="24" height="24" class="wm-unknown-pin"/><text x="${x}" y="${y+6}" class="wm-unknown-text">?</text>`
+      : `<rect x="${x-23}" y="${y-23}" width="46" height="46" class="wm-focus-frame"/><rect x="${x-5}" y="${y+15}" width="10" height="8" class="wm-state-pin"/>`;
+    const displayLabel = label + (sub ? '・'+sub : '');
     parts.push(`<g class="${cls}" data-map-node="${node.id}" data-map-state="${st}" tabindex="0" role="button" aria-label="${esc(label)}">`
-      + `<circle cx="${node.x}" cy="${node.y}" r="20" class="wm-hit" fill="transparent"/>`
-      + nodeShape(node)
-      + `<text x="${node.x}" y="${node.y + 30}" class="wm-label">${esc(label)}</text>`
-      + (sub ? `<text x="${node.x}" y="${node.y - 18}" class="wm-sub">${esc(sub)}</text>` : '')
-      + badgeHtml
-      + `</g>`);
+      + `<title>${esc(label+' ／ '+(statesText[st]||''))}</title>`
+      + `<rect x="${x-24}" y="${y-24}" width="48" height="48" class="wm-hit" fill="transparent"/>`
+      + (unknown ? '' : nodeShape(node)) + marker
+      + `<path d="M${x} ${y+9} L${pos.x} ${pos.y-7}" class="wm-label-link"/><text x="${pos.x}" y="${pos.y}" class="wm-label">${esc(displayLabel)}</text>`
+      + badgeHtml + '</g>');
   }
 
   parts.push('</svg>');
@@ -259,7 +279,18 @@ export function renderWorldMap() {
   const htmlKey = `${activeRegionId}|${known.join(',')}|${svgHtml}`;
   if (panel.dataset.mapHtml !== htmlKey) {
     panel.dataset.mapHtml = htmlKey;
-    panel.innerHTML = `<div class="worldmap-head"><strong>世界地図</strong><span class="hint">地名をタップで移動 ／ ○記章=噂のある場所</span></div>${navHtml}<div class="worldmap-scroll">${svgHtml}</div>`;
+    const scene = makeWorldMapArtScene(visible,model.nodes,roads,bounds), raster = rasterSize(bounds);
+    panel.innerHTML = `<div class="worldmap-head"><strong>世界地図</strong><span class="hint">既知の地域 ${regionIdx+1} / ${known.length}</span></div>${navHtml}<div class="worldmap-tools"><span>地点をタップして移動</span><div class="worldmap-zoom"><button type="button" data-map-zoom="fit" aria-pressed="${mapZoom==='fit'}">全体</button><button type="button" data-map-zoom="detail" aria-pressed="${mapZoom==='detail'}">詳細</button></div></div><div class="worldmap-scroll" data-map-zoom-mode="${mapZoom}" tabindex="0" aria-label="地図・スクロールで移動"><div class="worldmap-stage" style="--wm-map-width:${w}px"><canvas class="worldmap-art" width="${raster.width}" height="${raster.height}" aria-hidden="true"></canvas>${svgHtml}</div></div><div class="worldmap-legend"><span class="wm-legend-next">進行先</span><span class="wm-legend-open">探索可</span><span class="wm-legend-cleared">踏破済み</span><span class="wm-legend-unknown">未到達・噂</span><span class="wm-legend-rumor">噂の記章</span></div>`;
+    const stage = panel.querySelector('.worldmap-stage');
+    try {
+      const context = stage.querySelector('canvas').getContext('2d');
+      if (context) { drawWorldMapArt(context,scene); stage.classList.add('worldmap-art-ready'); }
+    } catch { /* SVG pins remain usable if canvas rendering is unavailable. */ }
+    panel.querySelectorAll('[data-map-zoom]').forEach(btn=>btn.addEventListener('click',()=>{
+      mapZoom=btn.dataset.mapZoom;
+      panel.querySelector('.worldmap-scroll').dataset.mapZoomMode=mapZoom;
+      panel.querySelectorAll('[data-map-zoom]').forEach(other=>other.setAttribute('aria-pressed',String(other===btn)));
+    }));
     panel.querySelector('svg')?.addEventListener('click', (ev) => {
       const g = ev.target.closest?.('[data-map-node]');
       if (!g) return;
