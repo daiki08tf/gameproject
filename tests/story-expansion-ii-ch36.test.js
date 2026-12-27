@@ -102,13 +102,25 @@ test('Ch35 boss now correctly advances into Ch36 instead of ending the main Stor
   assert.equal(next.id,'36-1');
 });
 
-test('live progression extends Ch35 10600 into Ch36 10600-11200, and Ch36 is now the outer-story roadmap end',()=>{
+test('live progression extends Ch35 10600 into Ch36 10600-11200, and continues through Ch48 without level gaps',()=>{
   const ch35=CHAPTERS.find(ch=>ch.num===35),chapter=ch36();
   assert.equal(finalStageOf(ch35).recLevel,10600);
   assert.equal(chapter.stages.find(s=>s.id==='36-1').recLevel,10600);
   assert.equal(finalStageOf(chapter).recLevel,11200);
-  assert.deepEqual(OUTER_STORY_LEVEL_ROADMAP.at(-1),{chapter:36,min:10600,max:11200,oldMin:10600,oldMax:11200});
-  assert.equal(state.progression3OuterStory?.max,11200);
+  assert.deepEqual(OUTER_STORY_LEVEL_ROADMAP.find(e=>e.chapter===36),{chapter:36,min:10600,max:11200,oldMin:10600,oldMax:11200});
+  let end=11200;
+  for(let num=37;num<=48;num++){
+    const entry=OUTER_STORY_LEVEL_ROADMAP.find(e=>e.chapter===num);
+    const ch=CHAPTERS.find(c=>c.num===num);
+    assert.equal(entry.min,end);
+    assert.equal(ch.stages[0].recLevel,end);
+    assert.equal(entry.max,finalStageOf(ch).recLevel);
+    assert.ok(entry.max>entry.min);
+    end=entry.max;
+  }
+  assert.equal(OUTER_STORY_LEVEL_ROADMAP.at(-1).chapter,48);
+  assert.equal(end,24800);
+  assert.equal(state.progression3OuterStory?.max,end);
 });
 
 test('Ch36 final encounter preserves the bounded mobile battle density contract',()=>{

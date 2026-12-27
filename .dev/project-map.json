@@ -5788,6 +5788,7 @@
     "js/patches/settlementIdentity.js",
     "js/patches/settlementIncidents.js",
     "js/patches/settlementMarket.js",
+    "js/patches/settlementMarketUi.js",
     "js/patches/settlementProduction.js",
     "js/patches/settlementResearch.js",
     "js/patches/settlementSeasons.js",
