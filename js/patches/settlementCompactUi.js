@@ -93,7 +93,12 @@ function installTabs(root) {
         button.dataset.settlementTab = id;
         button.textContent = label;
         button.setAttribute('role', 'tab');
-        button.addEventListener('click', () => { activeTab = id; applyTab(root); });
+        button.addEventListener('click', () => {
+          root.scrollTop = 0;
+          nav.scrollLeft = button.offsetLeft - (nav.clientWidth - button.offsetWidth) / 2;
+          activeTab = id;
+          applyTab(root);
+        });
         nav.appendChild(button);
       }
       root.insertBefore(nav, root.firstChild);

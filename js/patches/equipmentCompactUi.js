@@ -79,6 +79,33 @@ function compactEquipmentRow(row) {
   if (actions) actions.classList.add('equip-compact-secondary-actions');
 }
 
+function updateEquipmentSearch(picker) {
+  const layout = picker.parentElement;
+  if (!layout) return;
+  let bar = layout.querySelector('.equip-name-search');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'equip-name-search';
+    bar.innerHTML = '<input type="search" placeholder="装備名で検索" aria-label="装備名で検索"><output aria-live="polite"></output>';
+    picker.before(bar);
+    bar.addEventListener('input', () => updateEquipmentSearch(picker));
+  }
+  const rows = picker.querySelectorAll(':scope > .pick-row:not(.equipped)');
+  const input = bar.querySelector('input');
+  if (bar.hidden !== !rows.length) bar.hidden = !rows.length;
+  const normalize = value => value.normalize('NFKC').toLowerCase().trim();
+  const query = normalize(input.value);
+  let count = 0;
+  for (const row of rows) {
+    const match = normalize(row.querySelector('.item-name')?.textContent || '').includes(query);
+    if (row.hasAttribute('data-search-miss') === match) row.toggleAttribute('data-search-miss', !match);
+    if (match) count++;
+  }
+  const output = bar.querySelector('output');
+  const label = count + ' / ' + rows.length + '件';
+  if (output.textContent !== label) output.textContent = label;
+}
+
 function compactEquipmentScreen() {
   ensureEquipmentCompactStyles();
   const picker = document.getElementById('equipPicker');
@@ -92,6 +119,7 @@ function compactEquipmentScreen() {
   addClassIfMissing(picker, 'ui-list-compact', 'equip-picker-compact');
   picker.querySelectorAll(':scope > .pick-row').forEach(compactEquipmentRow);
 
+  updateEquipmentSearch(picker);
   const filters = document.getElementById('lootFilterRow');
   addClassIfMissing(filters, 'equip-filter-compact');
   const doll = document.getElementById('paperdoll');
@@ -114,4 +142,4 @@ function installEquipmentCompactUi() {
 
 installEquipmentCompactUi();
 
-export { compactEquipmentRow, compactEquipmentScreen, installEquipmentCompactUi, compactText };
+export { updateEquipmentSearch, compactEquipmentRow, compactEquipmentScreen, installEquipmentCompactUi, compactText };

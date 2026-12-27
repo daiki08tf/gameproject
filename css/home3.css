@@ -211,3 +211,30 @@
   .home-hub-toggle{min-height:56px}
   .home-hub-panel{max-height:30vh}
 }
+
+#homeScreen .home-shortcuts {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+}
+#homeScreen .home-shortcuts button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:48px;
+  padding:5px 2px;
+  border:1px solid var(--dc-iron-500,#354251);
+  border-radius:5px;
+  background:linear-gradient(#1b2732,#111921);
+  color:var(--dc-brass-300,#e6cd93);
+  font:700 13px/1.3 var(--dc-font-display,serif);
+  touch-action:manipulation;
+}
+#homeScreen .home-shortcuts button:is(:focus-visible,:active) {
+  background:#253d42;
+  border-color:var(--dc-observe-400,#62a8ad);
+}
+@media(max-width:355px) {
+  #homeScreen .home-shortcuts button { flex-direction:column;gap:2px }
+}

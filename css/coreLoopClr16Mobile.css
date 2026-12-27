@@ -188,3 +188,100 @@
     padding-right:13px;
   }
 }
+
+/* Preparation and combat controls */
+#equipmentScreen .equip-name-search:not([hidden]) {
+  position:sticky;
+  top:0;
+  z-index:4;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:var(--dc-ink-900,#0a0e14);
+  padding:4px 0;
+}
+#equipmentScreen .equip-name-search input,
+#companionContent .ranch-compact-search {
+  min-height:44px;
+  font-size:16px;
+}
+#equipmentScreen .equip-name-search input {
+  flex:1;
+  min-width:0;
+  padding:6px 10px;
+  color:#eee4cf;
+  border:1px solid #435965;
+  border-radius:5px;
+  background:#141e29;
+}
+#equipmentScreen .equip-name-search output {
+  font-size:13px;
+  color:#e6cd93;
+  font-variant-numeric:tabular-nums;
+}
+#equipmentScreen #equipPicker .pick-row[data-search-miss] { display:none }
+@media(min-width:760px) {
+  #equipmentScreen.screen .equip-layout {
+    grid-template-areas:"paper detail" "filter detail" "search detail" "list detail";
+  }
+  #equipmentScreen .equip-name-search { grid-area:search }
+}
+#settlementScreen #settlementContent .settlement-compact-nav,
+#companionScreen #companionContent .ranch-compact-nav {
+  position:relative;
+  overscroll-behavior-x:contain;
+  padding:4px 0;
+  background:var(--dc-ink-900,#0a0e14);
+}
+#settlementScreen #settlementContent .settlement-compact-nav {
+  position:sticky;
+  top:0;
+  z-index:4;
+}
+#companionContent .ranch-compact-tab[aria-selected=true],
+#settlementContent .settlement-compact-tab[aria-selected=true] {
+  box-shadow:inset 0 -3px #c2aa70;
+  font-weight:800;
+}
+#textBattleScreen.screen { overflow-y:auto }
+#textBattleScreen #tbHpFill.tb-critical {
+  background:repeating-linear-gradient(120deg,#b83a42 0 9px,#8f252d 9px 18px);
+}
+#textBattleScreen #tbHpFill.tb-critical + #tbHpText { color:#ffe3c9;text-shadow:0 1px 3px #000 }
+#textBattleScreen #tbAutoMode,
+#textBattleScreen #tbAutoSettings,
+#textBattleScreen .tb-cmd-btn { min-height:44px !important }
+#textBattleScreen .tb-read-log,
+#textBattleScreen .tb-history button {
+  min-height:44px;
+  padding:4px 12px;
+  border:1px solid #53636d;
+  border-radius:5px;
+  background:#192530;
+  color:#edd399;
+  font-size:14px;
+}
+#textBattleScreen .tb-history[open] {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin:auto;
+  padding:14px;
+  width:min(92vw,510px);
+  max-height:82dvh;
+  border:1px solid #ad915d;
+  border-radius:8px;
+  background:#111921;
+  color:#eee4cf;
+}
+.tb-history::backdrop { background:rgba(3,7,12,.8) }
+.tb-history header { display:flex;align-items:center;justify-content:space-between }
+.tb-history small { color:#b7c6ce }
+.tb-history > div { overflow:auto;overscroll-behavior:contain;font-size:15px;line-height:1.65 }
+.tb-history p { padding:6px 0;margin:0;border-bottom:1px solid #2b3844 }
+@media(max-height:700px) {
+  #textBattleScreen #tbCommandGrid { gap:5px;margin-top:5px }
+  #textBattleScreen #tbCommandGrid .tb-cmd-btn { padding:8px 3px }
+  #textBattleScreen #tbLog { min-height:44px;padding:4px 8px }
+  #textBattleScreen #tbEnemyList { min-height:68px }
+}

@@ -53,6 +53,8 @@ function installTabs(root){
     button.textContent=label;
     button.setAttribute('role','tab');
     button.addEventListener('click',()=>{
+      root.scrollTop = 0;
+      nav.scrollLeft = button.offsetLeft - (nav.clientWidth - button.offsetWidth) / 2;
       activeTab=id;
       applyTab(root);
     });

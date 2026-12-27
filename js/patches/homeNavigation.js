@@ -87,7 +87,7 @@ import './contentPackIIIB.js';
 import './contentPackIVA.js';
 import './monsterCodexCompactUi.js';
 import { enhanceHome } from './finalIntegrationUi.js';
-import { applyHomePixelIcons } from '../ui/pixelIcons.js';
+import { applyHomePixelIcons, pixelIconHtml } from '../ui/pixelIcons.js';
 
 const HOME_HUBS = [
   {
@@ -168,6 +168,23 @@ function organizeHomeMenu() {
   primary.appendChild(adventure);
   menu.appendChild(primary);
 
+  const shortcuts = document.createElement('nav');
+  shortcuts.className = 'home-shortcuts';
+  shortcuts.setAttribute('aria-label', '冒険の準備');
+  for (const [id, icon, label] of [
+    ['goEquipBtn', 'armor', '装備'],
+    ['goBlacksmithBtn', 'blacksmith', '鍛冶'],
+    ['goCompanionBtn', 'companion', '仲間'],
+    ['goSettlementBtn', 'settlement', '拠点'],
+  ]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = pixelIconHtml(icon) + '<span>' + label + '</span>';
+    button.addEventListener('click', () => document.getElementById(id)?.click());
+    shortcuts.appendChild(button);
+  }
+  menu.appendChild(shortcuts);
+
   const hubGrid = document.createElement('div');
   hubGrid.className = 'home-hub-grid';
   const panels = document.createElement('div');
@@ -200,6 +217,7 @@ function organizeHomeMenu() {
     toggle.addEventListener('click', () => {
       const alreadyOpen = toggle.getAttribute('aria-expanded') === 'true';
       closeAllHubs(menu, alreadyOpen ? null : hub.id);
+      if (!alreadyOpen) panel.scrollIntoView({ block: 'nearest' });
     });
   }
 

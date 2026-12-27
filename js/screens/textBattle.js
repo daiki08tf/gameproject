@@ -44,6 +44,8 @@ export class TextBattleScreen {
       techBackBtn: document.getElementById('tbTechBackBtn'),
     };
 
+    this.el.retreatBtn.setAttribute('aria-label', '戦闘を即時離脱');
+    this._installLogReader();
     this.el.attackBtn.addEventListener('click', () => this._onCommand({ type: 'attack', targetId: this.selectedTargetId }));
     this.el.guardBtn.addEventListener('click', () => this._onCommand({ type: 'guard' }));
     // とくぎ・じゅもんは単一技ではなく習得済み技一覧のサブメニューを開く
@@ -158,7 +160,9 @@ export class TextBattleScreen {
     const { engine } = this;
     const p = engine.player;
     this.el.hpFill.style.width = `${Math.max(0, p.hp / p.maxHp * 100)}%`;
-    this.el.hpText.textContent = `HP ${Math.max(0, Math.round(p.hp))}/${p.maxHp}`;
+    const critical = p.maxHp > 0 && p.hp > 0 && p.hp <= p.maxHp * 0.25;
+    this.el.hpFill.classList.toggle('tb-critical', critical);
+    this.el.hpText.textContent = `${critical ? '危険 ' : ''}HP ${Math.max(0, Math.round(p.hp))}/${p.maxHp}`;
     this.el.mpFill.style.width = `${p.maxMp > 0 ? Math.max(0, p.mp / p.maxMp * 100) : 0}%`;
     this.el.mpText.textContent = `${Math.max(0, Math.round(p.mp))}/${p.maxMp}`;
     this._renderPlayerBuffs();
@@ -214,7 +218,31 @@ export class TextBattleScreen {
     }
   }
 
+  _installLogReader() {
+    const row = this.el.mpText.parentElement;
+    if (!row || row.querySelector('.tb-read-log')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tb-read-log';
+    button.textContent = '履歴';
+    button.setAttribute('aria-haspopup', 'dialog');
+    const reader = document.createElement('dialog');
+    reader.className = 'tb-history';
+    reader.setAttribute('aria-label', '戦闘履歴');
+    reader.innerHTML = '<header><strong>戦闘履歴</strong><button type="button">閉じる</button></header><small>開いた時点の記録です。自動戦闘は続きます。</small><div tabindex="0"></div>';
+    const lines = reader.querySelector('div');
+    reader.querySelector('button').addEventListener('click', () => reader.close());
+    button.addEventListener('click', () => {
+      lines.innerHTML = this.el.log.innerHTML;
+      reader.showModal();
+      lines.scrollTop = lines.scrollHeight;
+    });
+    row.append(button, reader);
+    this.historyReader = reader;
+  }
+
   _renderLog() {
+    if (this.engine?.over && this.historyReader?.open) this.historyReader.close();
     const log = this.el.log;
     log.innerHTML = this.logLines.map((line) => `<p>${line}</p>`).join('');
     log.scrollTop = log.scrollHeight;
