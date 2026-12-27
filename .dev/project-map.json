@@ -2721,6 +2721,7 @@
       ],
       "dependents": [
         "adventure4",
+        "screens",
         "tests",
         "tooling",
         "ui",
@@ -2760,6 +2761,7 @@
         "js/patches/settlementUi.js",
         "js/patches/worldClimate.js",
         "js/patches/worldMapUi.js",
+        "js/screens/result.js",
         "scripts/auto-audit.mjs",
         "tests/adventure-world4-w30-w32.test.js",
         "tests/ch1-rumor-threads.test.js",
@@ -3592,6 +3594,7 @@
         "jobs",
         "progression",
         "runes",
+        "settlement",
         "ui",
         "world"
       ],

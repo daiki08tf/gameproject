@@ -81,6 +81,23 @@ const stock=()=>keys.map(k=>state.data.settlementMaterials[k]);
 const vector=()=>keys.map(()=>0);
 const income=vector(),spent=vector(),error=vector();
 const levels=()=>[...state.settlementBuildings.map(b=>state.settlementLevel(b.id)),...state.ranchFacilities.map(b=>state.ranchFacilityLevel(b.id))];
+const tradeIn=vector(),tradeOut=vector();
+function fund(id,tier){
+ if(!state.pinConstruction(id,tier))throw Error('invalid construction target');
+ for(const key of keys){
+   for(let n=0;n<3;n++){
+     const offers=state.projectTrades().filter(t=>t.to===key).sort((a,b)=>b.max-a.max);
+     if(!offers.length)break;
+     const t=offers[0],before=stock();
+     if(!state.exchangeForProject(t,t.max))throw Error('invalid project trade');
+     stock().forEach((qty,i)=>{
+       const give=keys[i]===t.from?t.max*t.rate:0,get=keys[i]===t.to?t.max:0;
+       if(qty!==before[i]+get-give||qty<0)throw Error('exchange ledger');
+       tradeOut[i]+=give;tradeIn[i]+=get;
+     });
+   }
+ }
+}
 function build(){
  // One tier at a time, prioritise the ranch.
  for(let tier=1;tier<=20;tier++){
@@ -88,6 +105,7 @@ function build(){
      const facility=state.ranchFacilities.some(f=>f.id===id);
      if(facility&&tier>5)continue;
      if((facility?state.ranchFacilityLevel(id):state.settlementLevel(id))>=tier)continue;
+     if(process.env.PROJECTS==='1')fund(id,tier);
      const before=stock();
      const check=facility?state.canUpgradeRanchFacility(id):state.canUpgradeSettlement(id);
      if(!check.ok)return;
@@ -150,7 +168,7 @@ for(const c of chapters.slice(0,limit)){
    }
    done.push(s)
  }
- console.log(JSON.stringify({chapter:c.id,job:state.currentJobId,done:done.length,lv:state.currentLevel,character:state.characterLevel,loss,farm,income,spent,stock:stock(),error,levels:levels()}));
+ console.log(JSON.stringify({chapter:c.id,job:state.currentJobId,done:done.length,lv:state.currentLevel,character:state.characterLevel,loss,farm,income,spent,stock:stock(),error,levels:levels(),tradeIn,tradeOut}));
 }
-if((limit===48&&done.length!==339) || error.some(Boolean) || stock().some((v,i)=>v!==income[i]-spent[i]))throw Error("campaign ledger");
+if((limit===48&&done.length!==339) || error.some(Boolean) || stock().some((v,i)=>v!==income[i]+tradeIn[i]-spent[i]-tradeOut[i]))throw Error("campaign ledger");
 process.exit();

@@ -26,6 +26,85 @@ const {session,handleGear}=await import('../js/screens/autoRewards.js');
 const {recoveryStep}=await import('../js/screens/autoRecovery.js');
 const initial=JSON.stringify(state.data);
 const {default:assert}=await import('node:assert/strict');
+if(process.argv.includes('--projects')){
+  const {bindProjectPanel}=await import('../js/patches/settlementUi.js');
+  const {renderResult}=await import('../js/screens/result.js');
+  const keys=['wood','ore','hide','veilstone'];
+  const options=state.constructionOptions();
+  assert.equal(options.length,9);
+  assert.equal(state.pinnedConstruction(),null);
+  for(const b of options){
+    state.data=JSON.parse(initial);
+    assert.equal(state.pinConstruction(b.id,b.max+1),false);
+    assert.ok(state.pinConstruction(b.id,b.max));
+    const plan=state.pinnedConstruction();
+    assert.equal(plan.next.id,'hall');
+    assert.equal(plan.steps,b.max*(b.facility?3:b.id==='hall'?1:2));
+    state.data.settlementMaterials={...plan.cost};
+    for(let i=0;i<plan.steps;i++){
+      const {next,ready}=state.pinnedConstruction();
+      assert.ok(ready,b.id+' '+i);
+      const done=next.facility?state.upgradeRanchFacility(next.id):state.upgradeSettlement(next.id);
+      assert.ok(done.ok,next.id+' '+next.level);
+    }
+    assert.equal(state.pinnedConstruction().next,null);
+    for(const k of keys)assert.equal(state.data.settlementMaterials[k],0,k);
+    assert.deepEqual(state.projectTrades(),[]);
+  }
+  state.data=JSON.parse(initial);
+  Object.assign(state.data.settlementBuildings,{hall:13,market:4,ranch:12});
+  const cost=state.constructionPlan('ranch',13).cost;
+  const stock=state.data.settlementMaterials={...cost,veilstone:cost.veilstone-32,hide:cost.hide+120*32+1};
+  assert.ok(state.pinConstruction('ranch',13));
+  assert.deepEqual(state.projectTrades(),[]);
+  state.data.settlementBuildings.market=5;
+  const [quote]=state.projectTrades();
+  assert.equal(quote.max,32);assert.equal(quote.rate,120);
+  for(const qty of [0,-1,1.5,Infinity,NaN,33,'1']){
+    assert.equal(state.exchangeForProject(quote,qty),false);
+  }
+  assert.equal(state.exchangeForProject({...quote,rate:1},1),false);
+  stock.hide-=2;
+  assert.equal(state.exchangeForProject(quote,32),false);
+  stock.hide+=2;
+  assert.equal(stock.veilstone,cost.veilstone-32);
+  // Check visible quantities and preview without launching a browser.
+  const fields=new Map();
+  function field(id){
+    const el={...fakeEl(),value:'',events:{},replaceChildren(){this.value='';},appendChild(o){if(!this.value)this.value=o.value;},
+      insertAdjacentHTML(_,html){this.innerHTML+=html;},addEventListener(k,f){this.events[k]=f;}};
+    fields.set(id,el);return el;
+  }
+  bindProjectPanel({querySelector:id=>fields.get(id)||field(id)});
+  assert.equal(fields.get('#projectQty').max,'32');
+  fields.get('#projectMax').events.click();
+  assert.match(fields.get('#projectExchange').textContent,/魔獣皮 3840 を 境界石 32/);
+  renderResult({cleared:true,items:[],goldGained:0,expGained:0});
+  assert.match(document.getElementById('resultStats').textContent,/牧舎 Lv.13.*境界石 32/);
+  assert.ok(state.exchangeForProject(quote,32));
+  assert.equal(state.exchangeForProject(quote,1),false);
+  assert.equal(stock.hide,cost.hide+1);
+  assert.equal(stock.veilstone,cost.veilstone);
+  state.save();state.data=state._load();
+  assert.equal(state.pinnedConstruction().ready,true);
+  assert.equal(state.pinnedConstruction().delta.hide,-3840);
+  assert.ok(state.upgradeSettlement('ranch').ok);
+  assert.equal(state.pinnedConstruction().next,null);
+  assert.ok(state.pinConstruction(null));
+  assert.equal(state.pinnedConstruction(),null);
+  state.data=JSON.parse(initial);
+  Object.assign(state.data.settlementBuildings,{hall:2,market:1});
+  state.data.settlementMaterials.wood=1000;
+  state.pinConstruction('inn',1);
+  const offer=state.projectTrades().find(x=>x.from==='wood'&&x.to==='ore');
+  assert.ok(state.exchangeForProject(offer,1));
+  assert.equal(state.data.settlementMaterials.wood,997);
+  assert.equal(state.data.settlementMaterials.ore,1);
+  state.pinConstruction('ranch',1);
+  assert.equal(state.exchangeForProject(offer,1),false);
+  console.log('Projects: 9 facilities, exact costs, trades, preview, stale quotes and saves passed');
+  process.exit();
+}
 if(process.argv.includes('--ranch')){
   const {COMPANION_SPECIES,companionTraitEffect}=await import('../js/data/companions.js');
   const {VALE_CROSSES,breedingSpecies}=await import('../js/data/companionBreeding.js');

@@ -51,3 +51,87 @@ const originalDrop=state.dropRateMult.bind(state);state.dropRateMult=function(){
 chainMethod(state, 'getStats', (originalStats) => function settlementStats(){const s=originalStats();s.hp=Math.round(s.hp*this.settlementEffect('hpMult'));s.mp=Math.round(s.mp*this.settlementEffect('mpMult'));return s;});
 if(state.gainPartyCompanionExp){const originalPartyExp=state.gainPartyCompanionExp.bind(state);state.gainPartyCompanionExp=function(amount){return originalPartyExp(amount*this.settlementEffect('companionExpMult'));};}
 const originalFinish=BattleEngine.prototype._finishBattle;BattleEngine.prototype._finishBattle=function settlementFinish(cleared,retreated){originalFinish.call(this,cleared,retreated);if(!cleared||retreated||!this.stage||!this.finalResult)return;const gained=state.addSettlementMaterials(settlementMaterialYield(this.stage));state.refreshSettlementResidents?.();if(Object.keys(gained).length)this.finalResult.settlementMaterials=gained;};
+
+// Construction goals only reserve stock when quoting a project exchange.
+// All construction still goes through the normal building and ranch upgrade APIs.
+const resources=['wood','ore','hide','veilstone'];
+const stoneRates={wood:150,ore:100,hide:120};
+const bundle=fn=>Object.fromEntries(resources.map(k=>[k,fn(k)]));
+
+state.constructionOptions=function(){
+  return [...this.settlementBuildings,...(this.ranchFacilities||[])].map(b=>{
+    const facility=!this.settlementBuildings.includes(b);
+    const level=facility?this.ranchFacilityLevel(b.id):this.settlementLevel(b.id);
+    return {id:b.id,name:b.name,level,max:b.maxLevel,facility};
+  });
+};
+
+state.constructionPlan=function(id,target){
+  const options=this.constructionOptions(),goal=options.find(b=>b.id===id);
+  if(!goal||!Number.isInteger(target)||target<1||target>goal.max)return null;
+  const cost=bundle(()=>0),steps=[];
+  const add=(building,end)=>{
+    const b=options.find(x=>x.id===building);
+    const def=(b.facility?this.ranchFacilities:this.settlementBuildings).find(x=>x.id===building);
+    for(let level=b.level+1;level<=end;level++){
+      const price=def.costs[level-1];
+      for(const key of resources)cost[key]+=price[key]||0;
+      steps.push({id:building,name:b.name,level,facility:b.facility,cost:{...price}});
+    }
+  };
+  if(goal.level<target){
+    if(id!=='hall')add('hall',target);
+    if(goal.facility)add('ranch',target);
+    add(id,target);
+  }
+  const have=this.data.settlementMaterials;
+  const missing=bundle(k=>Math.max(0,cost[k]-have[k]));
+  const spare=bundle(k=>Math.max(0,have[k]-cost[k]));
+  const next=steps[0]||null;
+  const ready=!!next&&resources.every(k=>have[k]>=(next.cost[k]||0));
+  return {id,target,name:goal.name,level:goal.level,cost,missing,spare,next,ready,steps:steps.length};
+};
+
+state.pinConstruction=function(id,target){
+  const meta=ensure();
+  if(id===null){delete meta.buildGoal;this.save();return true;}
+  const plan=this.constructionPlan(id,target);
+  if(!plan?.next)return false;
+  meta.buildGoal={id,target,start:bundle(k=>this.data.settlementMaterials[k])};
+  this.save();return true;
+};
+
+state.pinnedConstruction=function(){
+  const saved=this.data.settlementBuildings?.[META_KEY]?.buildGoal;
+  if(!saved)return null;
+  const plan=this.constructionPlan(saved.id,saved.target);
+  if(!plan)return null;
+  plan.delta=bundle(k=>this.data.settlementMaterials[k]-(saved.start?.[k]??this.data.settlementMaterials[k]));
+  return plan;
+};
+
+state.projectTrades=function(){
+  const plan=this.pinnedConstruction(),market=this.settlementLevel('market');
+  if(!plan?.next||market<1)return [];
+  const trades=[];
+  for(const to of resources){
+    if(!plan.missing[to] || (to==='veilstone'&&market<5))continue;
+    for(const from of ['wood','ore','hide']){
+      if(from===to)continue;
+      const rate=to==='veilstone'?stoneRates[from]:3;
+      const max=Math.min(Math.floor(plan.spare[from]/rate),plan.missing[to]);
+      if(max>0)trades.push({id:plan.id,target:plan.target,from,to,rate,max});
+    }
+  }
+  return trades;
+};
+
+state.exchangeForProject=function(quote,amount){
+  if(!quote||!Number.isSafeInteger(amount)||amount<=0)return false;
+  const trade=this.projectTrades().find(t=>['id','target','from','to','rate'].every(k=>t[k]===quote[k]));
+  if(!trade||amount>trade.max)return false;
+  const stock=this.data.settlementMaterials;
+  stock[trade.from]-=amount*trade.rate;
+  stock[trade.to]+=amount;
+  this.save();return true;
+};

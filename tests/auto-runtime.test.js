@@ -22,3 +22,8 @@ test('ranch crosses, eggs, lineages, battle skills and reserve training work wit
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--ranch'],{encoding:'utf8',timeout:30000}),/lineages, eggs, combat, capacity, training and reload passed/);
 });
+
+test('settlement goals include prerequisites and spend only surplus on project trades',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--projects'],{encoding:'utf8',timeout:30000}),/9 facilities, exact costs/);
+});

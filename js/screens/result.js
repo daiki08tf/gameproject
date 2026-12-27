@@ -1,4 +1,5 @@
 import { renderGearReview } from './equipment.js';
+import { SETTLEMENT_MATERIALS } from '../data/settlement.js';
 import { state } from '../state.js';
 import { getItem, RARITY, rarityIndex } from '../data/equipment.js';
 import { describeAffix } from '../data/affixes.js';
@@ -115,6 +116,14 @@ export function renderResult(result) {
   const panel=title.closest('.panel');
   if(result.retreated){title.textContent='RETREAT';title.style.color='var(--dc-ash-300)';if(panel)panel.dataset.tone='neutral';}else if(result.bountyUnique){title.textContent='BOUNTY CLEARED — UNIQUE FOUND';title.style.color='var(--dc-brass-300)';if(panel)panel.dataset.tone='success';}else if(result.bountyNemesis?.grew){title.textContent=`DEFEATED — ${result.bountyNemesis.title || 'NEMESIS'}`;title.style.color='var(--dc-danger-300)';if(panel)panel.dataset.tone='danger';}else if(result.cleared){title.textContent='STAGE CLEAR';title.style.color='';if(panel)panel.dataset.tone='success';}else{title.textContent='DEFEATED...';title.style.color='var(--dc-danger-300)';if(panel)panel.dataset.tone='danger';}
   stats.textContent=`獲得経験値: ${result.expGained} / 獲得ゴールド: ${result.goldGained}`+(result.world2?.fragment?` / 鍵片 +${result.world2.fragment}`:'')+(result.world2?.keyDungeon?` / 境界鍵路報酬 鍵片 +${result.world2.keyDungeon.keyFragments}`:'')+(result.bounty2?` / 賞金首の証 +${result.bounty2.marks}（所持 ${result.bounty2.totalMarks}）`:'')+(result.bounty2?.nemesisDefeated?' / 宿敵討伐ボーナス！':'')+(result.bountyNemesis?.grew?` / 宿敵Lv.${result.bountyNemesis.level}へ成長`:'')+(result.cleared?'':`（撃破分のみ・レベルや装備は失われません）${defeatGuidance(result)}`);
+  const project=state.pinnedConstruction?.();
+  if(project?.next){
+    const short=Object.entries(project.missing).filter(([,n])=>n>0)
+      .map(([k,n])=>SETTLEMENT_MATERIALS[k].name+' '+n.toLocaleString()).join(' ／ ');
+    stats.textContent+='\n建設目標　'+project.name+' Lv.'+project.target+
+      (short?'　あと '+short:'　素材が揃いました');
+    if(project.ready)stats.textContent+='\n建設可能　'+project.next.name+' Lv.'+project.next.level;
+  }
   stats.style.whiteSpace = 'pre-line';
   itemsEl.innerHTML='';
   const normalItems=Array.isArray(result.items)?result.items:[],rune2Drops=Array.isArray(result.rune2Drops)?result.rune2Drops:[];

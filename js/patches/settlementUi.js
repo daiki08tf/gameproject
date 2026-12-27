@@ -26,9 +26,123 @@ function showResidentEvent(resident){if(!resident)return;document.getElementById
 function showPendingResidentEvent(){const resident=state.consumeSettlementResidentEvent?.();if(resident)showResidentEvent(resident);}
 function showEvolution(era){if(!era)return;document.getElementById('settlementEvolutionOverlay')?.remove();const overlay=document.createElement('div');overlay.id='settlementEvolutionOverlay';Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'9998',background:'rgba(0,0,0,.78)',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'});overlay.innerHTML=`<div class="forge-card ${era.visualClass}" style="max-width:520px;width:100%;text-align:center;background:${ERA_TONE[era.id]||ERA_TONE.frontier};border:1px solid rgba(255,255,255,.22);box-shadow:0 18px 60px rgba(0,0,0,.55);"><div style="font-size:12px;letter-spacing:.18em;opacity:.72;">SETTLEMENT EVOLUTION</div><h2 style="margin:8px 0 4px;">${era.name}へ発展！</h2><strong>${era.tagline}</strong><div class="forge-card-sub" style="margin-top:12px;line-height:1.7;">${era.atmosphere}</div><button class="forge-card-btn" id="settlementEvolutionClose" style="margin-top:16px;">街を見て回る</button></div>`;document.body.appendChild(overlay);const closeEvolution=()=>{restoreEvolutionFocus();overlay.remove();showPendingResidentEvent();};const restoreEvolutionFocus=bindOverlayDialog(overlay,overlay.querySelector('.forge-card'),closeEvolution);document.getElementById('settlementEvolutionClose')?.addEventListener('click',closeEvolution);}
 function showPendingEvolution(){const era=state.consumeSettlementEvolution?.();if(era)showEvolution(era);else showPendingResidentEvent();}
-export function renderSettlement(){const content=document.getElementById('settlementContent');if(!content)return;state.refreshSettlementResidents?.();const hall=state.settlementLevel('hall'),era=settlementEraForLevel(hall),nextEra=era.milestone===null?null:settlementEraForLevel(era.milestone);const evolution=nextEra?`次の発展：集会所 Lv.${era.milestone} → ${nextEra.name}`:'最終発展段階に到達';const top=`<div class="forge-card settlement-hero ${era.visualClass}" data-settlement-era="${era.id}" style="background:${ERA_TONE[era.id]||ERA_TONE.frontier};border:1px solid rgba(255,255,255,.18);"><div class="forge-card-top"><div class="forge-card-name">${era.name}</div><strong>集会所 Lv.${hall}</strong></div><div style="font-weight:700;margin-top:6px;">${era.tagline}</div><div class="forge-card-sub" style="margin-top:6px;line-height:1.65;">${era.atmosphere}</div><div class="forge-card-sub" style="margin-top:8px;"><strong>${evolution}</strong></div><div class="forge-card-sub" style="margin-top:10px;">${materialLine()}</div></div>`;const areas=SETTLEMENT_AREA_GROUPS.map(area=>{const buildings=area.buildingIds.map(id=>state.settlementBuildings.find(b=>b.id===id)).filter(Boolean);return `<section class="settlement-area" data-settlement-area="${area.id}" style="margin-top:14px;"><div class="forge-card" style="padding:10px 12px;margin-bottom:8px;"><div class="forge-card-top"><div class="forge-card-name">${area.name}</div><span>${buildings.length}施設</span></div><div class="forge-card-sub">${area.desc}</div></div>${buildings.map(buildingCard).join('')}</section>`;}).join('');content.innerHTML=top+tavernPanel()+residentRoster()+areas;content.querySelectorAll('[data-trade]').forEach(btn=>btn.addEventListener('click',()=>{
+export function renderSettlement(){const content=document.getElementById('settlementContent');if(!content)return;state.refreshSettlementResidents?.();const hall=state.settlementLevel('hall'),era=settlementEraForLevel(hall),nextEra=era.milestone===null?null:settlementEraForLevel(era.milestone);const evolution=nextEra?`次の発展：集会所 Lv.${era.milestone} → ${nextEra.name}`:'最終発展段階に到達';const top=`<div class="forge-card settlement-hero ${era.visualClass}" data-settlement-era="${era.id}" style="background:${ERA_TONE[era.id]||ERA_TONE.frontier};border:1px solid rgba(255,255,255,.18);"><div class="forge-card-top"><div class="forge-card-name">${era.name}</div><strong>集会所 Lv.${hall}</strong></div><div style="font-weight:700;margin-top:6px;">${era.tagline}</div><div class="forge-card-sub" style="margin-top:6px;line-height:1.65;">${era.atmosphere}</div><div class="forge-card-sub" style="margin-top:8px;"><strong>${evolution}</strong></div><div class="forge-card-sub" style="margin-top:10px;">${materialLine()}</div></div>`;const areas=SETTLEMENT_AREA_GROUPS.map(area=>{const buildings=area.buildingIds.map(id=>state.settlementBuildings.find(b=>b.id===id)).filter(Boolean);return `<section class="settlement-area" data-settlement-area="${area.id}" style="margin-top:14px;"><div class="forge-card" style="padding:10px 12px;margin-bottom:8px;"><div class="forge-card-top"><div class="forge-card-name">${area.name}</div><span>${buildings.length}施設</span></div><div class="forge-card-sub">${area.desc}</div></div>${buildings.map(buildingCard).join('')}</section>`;}).join('');content.innerHTML=top+projectPanel()+tavernPanel()+residentRoster()+areas;bindProjectPanel(content);content.querySelectorAll('[data-trade]').forEach(btn=>btn.addEventListener('click',()=>{
     const id=btn.dataset.trade;
     if(state.chooseLifeSkill(state.lifeSkills().some(t=>t.id===id&&t.active)?null:id))renderSettlement();
   }));content.querySelectorAll('.settlement-upgrade').forEach(btn=>btn.addEventListener('click',()=>{const r=state.upgradeSettlement(btn.dataset.building);if(!r.ok)return;renderSettlement();if(r.evolution){const pending=state.consumeSettlementEvolution?.()||r.evolution;showEvolution(pending);}else showPendingResidentEvent();}));content.querySelectorAll('.tavern-claim').forEach(btn=>btn.addEventListener('click',()=>{const r=state.claimSettlementTavernRequest?.(btn.dataset.request);if(r?.ok)renderSettlement();}));content.querySelector('.tavern-hear-all')?.addEventListener('click',()=>openHearingDialog());content.querySelectorAll('.resident-talk').forEach(btn=>btn.addEventListener('click',()=>{const resident=(state.settlementResidents?.()||[]).find(r=>r.id===btn.dataset.resident);if(resident)openResidentDialog(resident);}));}
 function install(){const menu=document.querySelector('.home-menu');if(menu&&!document.getElementById('goSettlementBtn')){const btn=document.createElement('button');btn.id='goSettlementBtn';btn.className='menu-card';btn.innerHTML='<span class="menu-icon" aria-hidden="true"></span><span>開拓拠点</span>';menu.appendChild(btn);btn.addEventListener('click',()=>{renderSettlement();showScreen('settlementScreen');showPendingEvolution();});}if(!document.getElementById('settlementScreen')){const section=document.createElement('section');section.id='settlementScreen';section.className='screen';section.innerHTML='<header class="subbar"><button class="btn-back" id="settlementBackBtn">←</button><h2>開拓拠点</h2></header><div id="settlementContent" class="blacksmith-content"></div>';document.body.insertBefore(section,document.querySelector('.toast'));document.getElementById('settlementBackBtn').addEventListener('click',()=>showScreen('homeScreen'));}}
 install();
+
+function projectPanel(){
+  if(!state.pinnedConstruction)return '';
+  const goal=state.pinnedConstruction();
+  const title=goal?goal.name+' Lv.'+goal.target+(goal.next?'　残り'+goal.steps+'工事':'　達成'):'施設を選んで必要素材を確認';
+  return `<section data-settlement-tab-group="base" class="forge-card" style="margin-top:10px">
+    <div class="forge-card-name">建設計画</div>
+    <div class="forge-card-sub" id="projectTitle">${title}</div>
+    <details id="projectPicker"><summary style="padding:12px 0;cursor:pointer">${goal?'目標を変更':'建設費を試算'}</summary>
+      <div style="display:flex;gap:6px">
+        <select aria-label="建設施設" id="projectBuilding" style="flex:1;min-width:0;min-height:44px"></select>
+        <select aria-label="目標レベル" id="projectLevel" style="min-height:44px"></select>
+      </div>
+      <div id="projectEstimate" class="forge-card-sub"></div>
+      <button id="projectPin" class="forge-card-btn">目標に設定</button>
+      ${goal?'<button id="projectClear" class="forge-card-btn">目標を解除</button>':''}
+    </details>
+    <div id="projectStatus"></div>
+  </section>`;
+}
+
+export function bindProjectPanel(root){
+  const get=id=>root.querySelector('#'+id);
+  const buildings=get('projectBuilding'),levels=get('projectLevel');
+  if(!buildings||!levels)return;
+  const options=state.constructionOptions().filter(b=>b.level<b.max);
+  const goal=state.pinnedConstruction(),have=state.data.settlementMaterials;
+  const title=k=>SETTLEMENT_MATERIALS[k].name;
+  const text=b=>Object.entries(b).filter(([,n])=>n).map(([k,n])=>title(k)+' '+n.toLocaleString()).join(' ／ ')||'なし';
+  function add(el,value,label){
+    const item=document.createElement('option');item.value=value;item.textContent=label;el.appendChild(item);
+  }
+  for(const b of options)add(buildings,b.id,b.name+' Lv.'+b.level);
+  if(goal?.next)buildings.value=goal.id;
+  function estimate(){
+    const plan=state.constructionPlan(buildings.value,Number(levels.value));
+    get('projectEstimate').textContent=plan?'前提施設込み '+plan.steps+'工事　'+text(plan.cost)+'。不足　'+text(plan.missing):'すべての施設が上限に達しました。';
+    get('projectPin').disabled=!plan;
+  }
+  function fill(){
+    levels.replaceChildren();
+    const b=options.find(x=>x.id===buildings.value);
+    if(b){
+      for(let n=b.level+1;n<=b.max;n++)add(levels,String(n),'Lv.'+n+' まで');
+      if(goal?.next&&b.id===goal.id)levels.value=String(goal.target);
+    }
+    estimate();
+  }
+  fill();
+  buildings.addEventListener('change',fill);levels.addEventListener('change',estimate);
+  get('projectPin').addEventListener('click',()=>{
+    if(state.pinConstruction(buildings.value,Number(levels.value)))renderSettlement();
+  });
+  get('projectClear')?.addEventListener('click',()=>{state.pinConstruction(null);renderSettlement();});
+  if(!goal)return;
+  const status=get('projectStatus');
+  const cards=Object.keys(goal.cost).map(k=>{
+    const need=goal.cost[k],delta=goal.delta[k];
+    return `<div style="padding:8px;border:1px solid #ffffff24;border-radius:8px">
+      <strong>${title(k)}</strong>　${have[k].toLocaleString()}
+      <div class="forge-card-sub">必要 ${need.toLocaleString()}　${goal.missing[k]?'不足 '+goal.missing[k].toLocaleString():'充足'}</div>
+      <div class="forge-card-sub">設定時比 ${delta>0?'+':''}${delta.toLocaleString()}</div>
+    </div>`;
+  }).join('');
+  const next=goal.next;
+  status.innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${cards}</div>
+    <div class="forge-card-sub">設定時比は建設・取引・消費も含む所持数の変化です。</div>`;
+  if(!next)return;
+  const hint=materialShortfallHint(goal.cost);
+  status.insertAdjacentHTML('beforeend',`
+    <p class="forge-card-sub">次の工事　${next.name} Lv.${next.level}<br>${text(next.cost)}</p>
+    <button id="projectBuild" class="forge-card-btn" ${goal.ready?'':'disabled'}>${goal.ready?'この1段階を建設':'次の工事の素材が不足'}</button>
+    <div class="forge-card-sub">${hint}</div>`);
+  get('projectBuild').addEventListener('click',()=>{
+    const current=state.pinnedConstruction();
+    if(!current?.ready||current.id!==goal.id||current.target!==goal.target||
+       current.next.id!==next.id||current.next.level!==next.level){renderSettlement();return;}
+    const result=next.facility?state.upgradeRanchFacility(next.id):state.upgradeSettlement(next.id);
+    renderSettlement();
+    if(result.evolution)showEvolution(state.consumeSettlementEvolution?.()||result.evolution);
+    else if(result.ok)showPendingResidentEvent();
+  });
+  const trades=state.projectTrades();
+  const market=state.settlementLevel('market');
+  const help=document.createElement('p');help.className='forge-card-sub';
+  help.textContent=market<1?'市場Lv.1で余剰素材を交換できます。':
+    '建設に必要な分を残して不足分だけ交換できます。他の用途での消費は制限されません。'+
+    (market<5?' 境界石は市場Lv.5で解放。':'')+(!trades.length?' 現在の交換候補はありません。':'');
+  status.appendChild(help);
+  if(!trades.length)return;
+  status.insertAdjacentHTML('beforeend',`<select id="projectOffer" aria-label="資材交換" style="width:100%;min-height:44px"></select>
+    <div style="display:flex;gap:8px;margin-top:6px"><input id="projectQty" type="number" min="1" step="1" inputmode="numeric" aria-label="受取数" style="width:45%;font-size:16px">
+    <button id="projectMax" class="forge-card-btn">最大数</button></div>
+    <p class="forge-card-sub" id="projectAfter" aria-live="polite"></p>
+    <button class="forge-card-btn" id="projectExchange">交換する</button>`);
+  const offer=get('projectOffer'),qty=get('projectQty'),exchange=get('projectExchange');
+  trades.forEach((t,i)=>add(offer,String(i),title(t.from)+' '+t.rate+' → '+title(t.to)+' 1　最大 '+t.max+'個'));
+  const selected=()=>trades[Number(offer.value)];
+  function preview(){
+    const t=selected(),n=Number(qty.value);
+    exchange.disabled=!Number.isSafeInteger(n)||n<1||n>t.max;
+    get('projectAfter').textContent=exchange.disabled?'受取数を1〜'+t.max+'で入力してください。':
+      '交換後　'+title(t.from)+' '+(have[t.from]-n*t.rate)+' ／ '+title(t.to)+' '+(have[t.to]+n);
+    exchange.textContent=exchange.disabled?'交換する':title(t.from)+' '+n*t.rate+' を '+title(t.to)+' '+n+' に交換';
+  }
+  function reset(){qty.max=String(selected().max);qty.value='1';preview();}
+  offer.addEventListener('change',reset);qty.addEventListener('input',preview);
+  get('projectMax').addEventListener('click',()=>{qty.value=qty.max;preview();});
+  exchange.addEventListener('click',()=>{
+    state.exchangeForProject(selected(),Number(qty.value));
+    renderSettlement();
+  });
+  reset();
+}
