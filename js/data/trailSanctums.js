@@ -1,3 +1,12 @@
+export const TRAIL_IDENTITIES = [
+  ['夜露の獣道','苔むす倒木の下に、青い足跡が二筋続く。','露角の白鹿','月喰い狼'],
+  ['水鏡の洞窟','水面の奥で、逆さの鐘が震えた。','玻璃の大蛙','深鐘の海蛇'],
+  ['灰灯の廃鉱','消えたはずの坑灯が、一本ずつ灯る。','熾火の土竜','炉心の鉄蟹'],
+  ['風葬の吊橋','踏み板のない場所に、羽根が浮かんでいる。','雲縫い隼','雷爪の怪鳥'],
+  ['霜柱の書庫','凍った頁に、見知らぬ名が浮かぶ。','霜紋の梟','雪墓の番犬'],
+  ['星屑の祭壇','石盤を回すと、足元に夜空が開いた。','星砂の狐','黒曜の麒麟'],
+];
+
 // Optional, chapter-local destinations. The original two trails remain available.
 // Kind determines pressure and first-clear settlement resource; no separate currency.
 const KINDS = Object.freeze({

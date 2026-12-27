@@ -4,6 +4,7 @@
 import { COMPANION_SPECIES, COMPANION_NATURES, COMPANION_RARITY } from './companions.js';
 import { COMPANION_ROLES, PHASE12_SPECIAL_HYBRIDS } from './phase12CompanionPack.js';
 import { CP2_SPECIAL_HYBRIDS } from './contentPackIICD.js';
+import { REGIONAL_COMPANION_CROSSES, regionalBreedingCost } from './regionalCompanions.js';
 
 export const BREEDING_COST = Object.freeze({ gold: 12000, manastone: 18 });
 // Six first crosses, four second crosses and two final crosses.
@@ -36,6 +37,7 @@ const HYBRIDS = Object.freeze({
   'crystal_bug+rot_beast': { id:'crystal_rot', name:'晶苔蟲', icon:'💎🌿', baseStats:{hp:118,mp:26,atk:18,def:25,mag:23,spd:10}, growth:{hp:10.2,mp:2,atk:2.2,def:3.1,mag:2.8,spd:.8}, traits:['晶殻','腐食嗅覚'], skills:[{level:1,id:'crystal_ray'},{level:24,id:'rot_bite'}] },
   ...PHASE12_SPECIAL_HYBRIDS,
   ...CP2_SPECIAL_HYBRIDS,
+  ...REGIONAL_COMPANION_CROSSES,
 });
 
 for (const def of Object.values(HYBRIDS)) {
@@ -45,6 +47,7 @@ for (const def of Object.values(HYBRIDS)) {
 export const BREEDING_RECIPES=Object.freeze(Object.entries(HYBRIDS).map(([pair,child])=>
   Object.freeze({parents:Object.freeze(pair.split('+')),child:child.id})));
 const crossByParents=new Map(BREEDING_RECIPES.map(r=>[pairKey(...r.parents),r.child]));
+export function breedingCostFor(a,b){return {...(regionalBreedingCost(a,b)||BREEDING_COST)};}
 export function specialChild(a,b){return crossByParents.get(pairKey(a,b))||null;}
 function pairKey(a,b){return [a,b].sort().join('+');}
 export function breedingSpecies(parentA,parentB,rng=Math.random){

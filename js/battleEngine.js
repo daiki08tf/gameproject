@@ -31,6 +31,7 @@ import { findStage, trailView, trailOutcome } from './data/stages.js';
 import { ENEMY_TYPES } from './data/enemies.js';
 import { getItem, RARITY, rarityIndex, baseItemId } from './data/equipment.js';
 import { regionalFieldTarget, regionalClearCandidates, rollRegionalClearLoot } from './data/regionalLoot.js';
+import { regionalTrailSpecies, REGIONAL_VARIANT } from './data/regionalCompanions.js';
 import { getRune } from './data/runes.js';
 import { SETTLEMENT_MATERIALS } from './data/settlement.js';
 import { DAMAGE_BUCKET, ECONOMY, ABYSS_EXPANSION_LAYER, WEAPON_CODEX_LAYER, CAPS_LAYER, BOSS_AI_LAYER, resolveBossAIProfile, TEXT_BATTLE_LAYER, HUNT_LAYER } from './data/balance.js';
@@ -291,7 +292,7 @@ export class BattleEngine {
     return { type: 'encounterStart', enemies: group.map((e) => ({ id: e.id, name: e.name, boss: e.boss, elite: e.elite, rare: e.rank === 'rare' || !!e.rareIdentity, roamer: !!e.roamerId })) };
   }
 
-  _spawnTrailEnemy(type) {
+  _spawnTrailEnemy(type, rng = Math.random) {
     this._enteringTrail = true;
     try {
       const foe = this._spawnEnemy(type);
@@ -302,6 +303,18 @@ export class BattleEngine {
       foe.atk = Math.ceil(foe.atk * this.trailPath.atk);
       if (this.trailPath.def) foe.def = Math.ceil(foe.def * this.trailPath.def);
       if (this.trailPath.spd) foe.spd = Math.ceil(foe.spd * this.trailPath.spd);
+      const species = regionalTrailSpecies(this.chapter.num, this.trailPath.id);
+      if (species) {
+        foe.regionalTrailSpeciesId = species.id;
+        // Retain the original encounter base type (normal loot/recruit/codex).
+        foe.name = species.name;
+        if (rng() < species.regionalTrail.variantChance) {
+          foe.regionalVariant = REGIONAL_VARIANT.id;
+          foe.name += '・' + REGIONAL_VARIANT.label;
+          foe.hp = foe.maxHp = Math.ceil(foe.maxHp * REGIONAL_VARIANT.hpMult);
+          foe.atk = Math.ceil(foe.atk * REGIONAL_VARIANT.atkMult);
+        }
+      }
       return foe;
     } finally {
       this._enteringTrail = false;

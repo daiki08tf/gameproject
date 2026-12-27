@@ -42,3 +42,8 @@ test('regional forge uses all 48 sets, 144 recipes and 192 one-time rewards in t
   const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
   assert.match(execFileSync(process.execPath,[script,'--regional-forge'],{encoding:'utf8',timeout:90000}),/Regional forge checks passed: 48 sets, 144 recipes, 192 one-time rewards/);
 });
+
+test('regional companions preserve ordinary recruitment and support all 48 trail lineages',()=>{
+  const script=fileURLToPath(new URL('../scripts/auto-runtime-audit.mjs',import.meta.url));
+  assert.match(execFileSync(process.execPath,[script,'--regional-companions'],{encoding:'utf8',timeout:90000}),/Regional companion checks passed: 48 chapters, 144 captures, 96 crosses/);
+});

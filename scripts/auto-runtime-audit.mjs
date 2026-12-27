@@ -437,6 +437,143 @@ if(process.argv.includes('--regional-forge')){
   console.log('Regional forge checks passed: 48 sets, 144 recipes, 192 one-time rewards, safe costs, combat effects, reload and UI');
   process.exit();
 }
+if(process.argv.includes('--regional-companions')){
+  const {REGIONAL_COMPANION_REGIONS,REGIONAL_VARIANT}=await import('../js/data/regionalCompanions.js');
+  const {COMPANION_SPECIES,COMPANION_RARITY,companionTraitEffect}=await import('../js/data/companions.js');
+  const {BREEDING_RECIPES,breedingSpecies,breedingCostFor}=await import('../js/data/companionBreeding.js');
+  const {rollRegionalRecruitCandidate,resolveBattleRecruitments}=await import('../js/patches/companionRecruitment.js');
+  const {knownCodexEnemyIds}=await import('../js/patches/codexFoundation.js');
+  const {finalStageOf}=await import('../js/data/stages.js');
+  const {getCompanionSkill}=await import('../js/data/companionSkills.js');
+  assert.equal(REGIONAL_COMPANION_REGIONS.length,48);
+  assert.equal(BREEDING_RECIPES.length,120);
+  assert.equal(Object.values(COMPANION_SPECIES).filter(s=>s.regionalTrail||s.regionalHybrid).length,240);
+  assert.equal(new Set(REGIONAL_COMPANION_REGIONS.flatMap(r=>[...r.wild,...r.hybrids].map(s=>s.name))).size,240);
+  assert.deepEqual(breedingCostFor('goblin','bat'),{gold:12000,manastone:18});
+  assert.equal(companionTraitEffect(REGIONAL_VARIANT.trait).kind,'physicalMitigation');
+  const codexIds=new Set(knownCodexEnemyIds()),captured=new Set(),bred=new Set();
+  let seed=65,lastCandidate;
+  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const fresh=()=>{
+    state.data=JSON.parse(initial);
+    state.data.gold=1000000;state.data.manastone=5000;
+    state.data.settlementBuildings.ranch=20;
+    state.data.ranchFacilities.incubator=1;
+    state.data.ranchFacilities.training=1;
+  };
+  function finish(e){
+    e.player.hp=e.player.maxHp=e.player.atk=e.player.mag=1e10;
+    for(let i=0;i<400&&!e.over;i++){
+      if(!e.aliveEnemies.length)e.beginNextEncounter();
+      e.advanceTurn(chooseCommand(e,null,'custom'));
+    }
+    assert.ok(e.finalResult?.cleared,e.stage.id);
+    return e.finalResult;
+  }
+  for(const region of REGIONAL_COMPANION_REGIONS){
+    fresh();
+    const n=region.chapter,cid='ch'+n,chapter=CHAPTERS.find(ch=>ch.id===cid);
+    const early=chapter.stages[0],late=finalStageOf(chapter);
+    state.recordStageResult(early.id,true);state.recordStageResult(late.id,true);
+    state.data.trailJournal={[cid]:{clues:3,marks:7,seen:63,last:0,lootMask:63,forgeMask:7,rewardMask:15}};
+    assert.equal(state.ranchCapacity(),500);
+    const ids=new Map();
+    for(const [i,species] of region.wild.entries()){
+      assert.ok(!codexIds.has(species.enemyType));
+      assert.ok(species.skills.every(s=>getCompanionSkill(s.id)),species.id);
+      assert.ok(species.traits.every(companionTraitEffect),species.id);
+      const route=species.regionalTrail.pathId,silver=i===2;
+      const e=new BattleEngine((silver?late:early).id,null,{hunt:true,trailChoice:route});
+      const spawn=e._spawnTrailEnemy;
+      e._spawnTrailEnemy=function(type){return spawn.call(this,type,()=>silver?0:.999);};
+      e._rollRegionalRecruitCandidate=function(){return rollRegionalRecruitCandidate(this,()=>0);};
+      e.beginNextEncounter();
+      const foe=e.aliveEnemies[0];
+      assert.equal(foe.regionalTrailSpeciesId,species.id);
+      assert.equal(foe.regionalVariant||null,silver?REGIONAL_VARIANT.id:null);
+      assert.ok(foe.name.includes(e.trailPath.foe));
+      assert.notEqual(foe.type,species.enemyType);
+      assert.ok(state.data.monsterCodex[species.enemyType].seen);
+      assert.equal(!!state.data.monsterCodex[species.enemyType].regionalVariantSeen,silver);
+      const result=finish(e);
+      assert.equal(result.regionalRecruitAttempt.speciesId,species.id);
+      assert.equal(result.regionalRecruitCandidate.speciesId,species.id);
+      assert.equal(rollRegionalRecruitCandidate(e,()=>.999).candidate,null);
+      assert.ok(result.regionalRecruitAttempt.chance>=species.recruit.baseChance+(silver?REGIONAL_VARIANT.captureBonus:0)-1e-9);
+      const rec=state.data.monsterCodex[species.enemyType];
+      assert.equal(rec.kills,1);
+      assert.ok(state.data.monsterCodex[foe.type].kills>=1);
+      resolveBattleRecruitments(result,false);
+      assert.ok(result.regionalRecruitResult.accepted);
+      const id=result.regionalRecruitResult.instanceId,c=state.getCompanion(id);
+      assert.equal(c.instance.provenance.regionalChapter,n);
+      assert.equal(c.instance.provenance.regionalPath,route);
+      assert.equal(c.instance.provenance.regionalVariant,silver?REGIONAL_VARIANT.id:null);
+      assert.ok(COMPANION_RARITY.indexOf(c.instance.rarity)>=COMPANION_RARITY.indexOf(silver?'legendary':species.regionalTrail.minRarity));
+      if(silver)assert.ok(c.instance.inheritedTraits.includes(REGIONAL_VARIANT.trait));
+      assert.ok(rec.recruited);
+      assert.equal(!!rec.regionalVariantRecruited,silver);
+      assert.ok(state.speciesMasteryEntry(species.id).kills>=1,species.id);
+      assert.ok(state.speciesMasteryEntry(species.id).recruits>=1,species.id);
+      assert.ok(state.ranchResearch(species.id).recruited>=1);
+      const count=state.companionList().length;
+      resolveBattleRecruitments(result,false);
+      assert.equal(state.companionList().length,count);
+      ids.set(species.id,id);captured.add(species.id);lastCandidate=result.regionalRecruitCandidate;
+    }
+    for(const [i,recipe] of region.recipes.entries()){
+      const a=ids.get(recipe.parents[0]),b=ids.get(recipe.parents[1]),child=recipe.child.id;
+      assert.equal(breedingSpecies(...recipe.parents),child);
+      assert.equal(breedingSpecies(...[...recipe.parents].reverse()),child);
+      assert.deepEqual(state.companionBreedingCost(a,b),recipe.cost);
+      assert.deepEqual(state.previewCross(a,b).children,[child]);
+      assert.ok(recipe.child.skills.every(s=>getCompanionSkill(s.id)));
+      const gold=state.data.gold,stone=state.data.manastone;
+      const made=i===0?state.breedCompanions(a,b,()=>.25):state.createBreedingEgg(a,b,()=>.25);
+      assert.ok(made.ok,JSON.stringify(made));
+      assert.equal(made.speciesId,child);
+      const born=i===0?made:state.hatchRanchEgg(made.eggId);
+      assert.ok(born.ok);
+      assert.equal(born.child.instance.generation,i+1);
+      assert.deepEqual(born.child.instance.parents,[a,b]);
+      assert.equal(state.data.gold,gold-recipe.cost.gold);
+      assert.equal(state.data.manastone,stone-recipe.cost.manastone);
+      assert.ok(state.getCompanion(a)&&state.getCompanion(b));
+      ids.set(child,born.childId);bred.add(child);
+    }
+    state.data=state._load();
+    assert.equal(state.data.trailJournal[cid].rewardMask,15);
+    assert.equal(state.data.trailJournal[cid].forgeMask,7);
+    assert.equal(state.data.trailJournal[cid].lootMask,63);
+    for(const [species,id] of ids){assert.ok(state.getCompanion(id),id);assert.ok(state.data.companionCodex[species],species);}
+    assert.ok(state.data.monsterCodex[region.wild[2].enemyType].regionalVariantRecruited);
+    if(n===1){
+      // No captures on an aborted route, even if the guardian was defeated.
+      const retreat=new BattleEngine(early.id,null,{hunt:true,trailChoice:'brook'});
+      retreat.beginNextEncounter();
+      retreat.player.hp=retreat.player.maxHp=retreat.player.atk=retreat.player.mag=1e10;
+      for(let i=0;i<10&&retreat.aliveEnemies.length;i++)retreat.advanceTurn(chooseCommand(retreat,null,'custom'));
+      assert.ok(retreat._regionalRecruitDefeat);
+      retreat._finishBattle(false,true);
+      assert.ok(!retreat.finalResult.regionalRecruitCandidate&&!retreat.finalResult.regionalRecruitAttempt);
+      const regular=new BattleEngine(early.id,null,{hunt:true});
+      assert.ok(!finish(regular).regionalRecruitAttempt);
+    }
+  }
+  assert.equal(captured.size,144);assert.equal(bred.size,96);
+  fresh();state.data.settlementBuildings.ranch=0;
+  const cap=state.ranchCapacity();
+  while(state.companionList().length<cap-1)state.createCompanion('goblin');
+  const both={cleared:true,recruitCandidate:{speciesId:'goblin',enemyType:'grunt',name:'Goblin'},regionalRecruitCandidate:lastCandidate};
+  resolveBattleRecruitments(both,false);
+  assert.ok(both.recruitResult.accepted);
+  assert.equal(both.regionalRecruitResult.reason,'full');
+  assert.equal(state.companionList().length,cap);
+  resolveBattleRecruitments(both,false);
+  assert.equal(state.companionList().length,cap);
+  console.log('Regional companion checks passed: 48 chapters, 144 captures, 96 crosses, silver traits, retreat/capacity, legacy recruitment and reload');
+  process.exit();
+}
 if(process.argv.includes('--projects')){
   const {bindProjectPanel}=await import('../js/patches/settlementUi.js');
   const {renderResult}=await import('../js/screens/result.js');
@@ -530,7 +667,8 @@ if(process.argv.includes('--ranch')){
   fresh();
   assert.equal(state.ranchCapacity(),150);
   assert.equal(Object.keys(VALE_CROSSES).length,12);
-  assert.equal(state.crossGuide().length,24);
+  assert.equal(state.crossGuide().filter(r=>!r.regionalChapter).length,24);
+  assert.equal(state.crossGuide().length,120);
   const parents=new Map();
   for(const {parents:pair,child} of state.crossGuide()){
     if(Object.values(VALE_CROSSES).some(def=>def.id===child))continue;
@@ -597,6 +735,10 @@ if(process.argv.includes('--ranch')){
   document.createElement=()=>({...node(),querySelector:byKey});
   installBreedingPanel();
   const rows=byKey('#crossRows');
+  assert.equal(rows.children.length,120);
+  byKey('#crossFilter').value='regional';byKey('#crossFilter').fire('change');
+  assert.equal(rows.children.length,96);
+  byKey('#crossFilter').value='legacy';byKey('#crossFilter').fire('change');
   assert.equal(rows.children.length,24);
   byKey('#crossFilter').value='ready';byKey('#crossFilter').fire('change');
   const lunar=rows.children.find(r=>r.textContent.includes('月白の麒麟'));

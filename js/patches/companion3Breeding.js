@@ -3,7 +3,7 @@
    ============================================================ */
 import { state } from '../state.js';
 import {
-  BREEDING_COST, BREEDING_RECIPES,
+  BREEDING_COST, BREEDING_RECIPES, breedingCostFor,
   breedingSpecies,
   inheritTalent,
   inheritNature,
@@ -29,15 +29,19 @@ state.getCompanion=function companion3GetCompanion(instanceId){
   return {...c,species:{...c.species,traits:[...new Set([...(c.species.traits||[]),...inherited])]}};
 };
 
-state.companionBreedingCost=function companionBreedingCost(){return {...BREEDING_COST};};
+state.companionBreedingCost=function companionBreedingCost(aId,bId){
+  const a=this.data.companionInstances?.[aId],b=this.data.companionInstances?.[bId];
+  return a&&b?breedingCostFor(a.baseSpeciesId||a.speciesId,b.baseSpeciesId||b.speciesId):{...BREEDING_COST};
+};
 state.canBreedCompanions=function canBreedCompanions(parentAId,parentBId){
   ensureBreedingShape();
   if(!parentAId||!parentBId||parentAId===parentBId)return{ok:false,reason:'parents'};
   const a=this.getCompanion(parentAId),b=this.getCompanion(parentBId);
   if(!a||!b)return{ok:false,reason:'missing'};
   if(this.ranchHasSpace?.()===false)return{ok:false,reason:'full'};
-  if(this.data.gold<BREEDING_COST.gold||this.data.manastone<BREEDING_COST.manastone)return{ok:false,reason:'cost'};
-  return{ok:true,a,b};
+  const cost=this.companionBreedingCost(parentAId,parentBId);
+  if(this.data.gold<cost.gold||this.data.manastone<cost.manastone)return{ok:false,reason:'cost',cost};
+  return{ok:true,a,b,cost};
 };
 state.breedCompanions=function breedCompanions(parentAId,parentBId,rng=Math.random){
   const probe=this.canBreedCompanions(parentAId,parentBId);
@@ -49,8 +53,8 @@ state.breedCompanions=function breedCompanions(parentAId,parentBId,rng=Math.rand
   const nature=inheritNature(a.instance.nature,b.instance.nature,rng);
   const rarity=inheritRarity(a.instance.rarity,b.instance.rarity,rng);
   const inheritedTraits=inheritTraits(a,b,speciesId,rng);
-  this.data.gold-=BREEDING_COST.gold;
-  this.data.manastone-=BREEDING_COST.manastone;
+  this.data.gold-=probe.cost.gold;
+  this.data.manastone-=probe.cost.manastone;
   const childId=this.createCompanion(speciesId,{rarity,nature,talent,origin:'breeding'});
   const child=this.data.companionInstances[childId];
   child.generation=generation;
@@ -78,7 +82,7 @@ state.crossGuide=function(){
     if(!owned.has(key))owned.set(key,c.id);
   }
   return recipes().map(({parents,child})=>({
-    parents,child,seen:!!this.data.companionCodex?.[child],
+    parents,child,seen:!!this.data.companionCodex?.[child],regionalChapter:getCompanionSpecies(child)?.regionalHybrid?.chapter||null,
     ids:parents.map(id=>owned.get(id)||null),
     missing:parents.filter(id=>!owned.has(id))
   })).sort((a,b)=>a.missing.length-b.missing.length||Number(a.seen)-Number(b.seen));
@@ -111,13 +115,13 @@ function installBreedingPanel(){
     <div class="forge-card-sub">親は残ります。才能・性格・レアリティ・特性を継承。第21章以降の通常本編では配合した仲間に威力補正があります。世代を重ねても補正は同じです。</div>
     <div id="companionBreedMsg" role="status" class="forge-card-sub"></div>
     <details style="padding:10px 0"><summary style="cursor:pointer;padding:8px 0">配合図鑑　発見 ${guide.filter(r=>r.seen).length} / ${guide.length}　親が揃った組み合わせ ${ready.length}</summary>
-      <select id="crossFilter" aria-label="配合図鑑の絞り込み" style="${style}"><option value="all">すべて</option><option value="ready">親が揃っている</option><option value="new">未発見</option><option value="one">あと1種</option></select>
+      <select id="crossFilter" aria-label="配合図鑑の絞り込み" style="${style}"><option value="all">すべて</option><option value="ready">親が揃っている</option><option value="new">未発見</option><option value="one">あと1種</option><option value="regional">地域配合</option><option value="legacy">従来配合</option></select>
       <div id="crossRows" style="max-height:40vh;overflow:auto"></div>
     </details>
     <label>親A<select id="companionBreedA" style="${style}">${options}</select></label>
     <label>親B<select id="companionBreedB" style="${style}">${options}</select></label>
     <div id="crossPreview" class="forge-card-sub" style="white-space:pre-line;line-height:1.7"></div>
-    <div class="forge-card-sub">費用　${BREEDING_COST.gold.toLocaleString()} Gold ／ 魔石 ${BREEDING_COST.manastone}</div>
+    <div id="crossCost" class="forge-card-sub"></div>
     <button id="companionBreedBtn" class="btn-highlight">配合する</button>
     <button id="crossEgg" class="btn-highlight">配合卵にする</button>`;
   content.appendChild(panel);
@@ -142,7 +146,9 @@ function installBreedingPanel(){
       }
       if(plan.traits.length)lines.push('継承候補（最大2つ）　'+plan.traits.join('・'));
     }
-    const gold=BREEDING_COST.gold-state.data.gold,stone=BREEDING_COST.manastone-state.data.manastone;
+    const cost=state.companionBreedingCost(a.value,b.value);
+    get('crossCost').textContent='費用　'+cost.gold.toLocaleString()+' Gold ／ 魔石 '+cost.manastone;
+    const gold=cost.gold-state.data.gold,stone=cost.manastone-state.data.manastone;
     if(gold>0||stone>0)lines.push('不足　'+[gold>0?gold+' Gold':'',stone>0?'魔石 '+stone:''].filter(Boolean).join(' ／ '));
     if(state.ranchHasSpace?.()===false)lines.push('牧場が満員です。空きを作るか、配合卵で保管できます。');
     if(!state.ranchFacilityLevel?.('incubator'))lines.push('配合卵は孵化場Lv.1で解放します。');
@@ -151,7 +157,7 @@ function installBreedingPanel(){
   function draw(){
     rows.replaceChildren();
     for(const r of guide){
-      if((filter.value==='ready'&&r.missing.length)||(filter.value==='new'&&r.seen)||(filter.value==='one'&&r.missing.length!==1))continue;
+      if((filter.value==='ready'&&r.missing.length)||(filter.value==='new'&&r.seen)||(filter.value==='one'&&r.missing.length!==1)||(filter.value==='regional'&&!r.regionalChapter)||(filter.value==='legacy'&&r.regionalChapter))continue;
       const row=document.createElement('div');
       row.style.cssText='border-top:1px solid #ffffff26;padding:10px 0;white-space:pre-line;font-size:13px;line-height:1.7';
       row.textContent=(r.seen?'発見済み　':'未発見　')+speciesName(r.child)+'\n'+r.parents.map(speciesName).join(' × ');

@@ -33,6 +33,7 @@ function chapterNumFromSpeciesRegionId(regionId) {
 function faunaSpecies() {
   const codex = state.data.monsterCodex || {};
   return Object.values(COMPANION_SPECIES)
+    .filter(s=>!s.regionalHybrid)
     .map((s) => {
       const chapterNum = chapterNumFromSpeciesRegionId(s.regionId);
       const region = chapterNum ? world3RegionForChapter(chapterNum) : null;

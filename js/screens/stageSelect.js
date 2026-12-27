@@ -2,6 +2,7 @@ import { CHAPTERS, trailView, finalStageOf } from '../data/stages.js';
 import { getItem, RARITY } from '../data/equipment.js';
 import { regionalLootSources, regionalClearCandidates, regionalLootCount } from '../data/regionalLoot.js';
 import { renderRegionalRewardRows } from './regionalForge.js';
+import { regionalCompanionRegion, REGIONAL_COMPANION_REGIONS, regionalTrailSpecies, REGIONAL_VARIANT } from '../data/regionalCompanions.js';
 import { journeyName } from '../data/worldVeil.js';
 import { buildSecretRealmStage } from '../data/secretRealms.js';
 import { buildRiftStage } from '../data/riftStages.js';
@@ -241,7 +242,13 @@ function renderTrailChoice(stage) {
     : '踏破済みのステージで隠し道を選べます。';
   panel.append(title, hint);
   const lootHint = document.createElement('p');
+  const companionHint = document.createElement('p');
   const paintLoot = () => {
+    const species = trail.open && stage.hunt && trail.paths.some(p=>p.id===stage.trailChoice)
+      ? regionalTrailSpecies(chapter.num,stage.trailChoice) : null;
+    companionHint.textContent=species
+      ? '地域勧誘：'+species.name+' 基礎'+Math.round(species.recruit.baseChance*100)+'% ／ 銀紋個体出現 '+Math.round(species.regionalTrail.variantChance*100)+'%'
+      : '隠し道・秘境の勝利で地域限定の仲間を追加勧誘できます。';
     const candidates = regionalClearCandidates(chapter, stage, trail, {pathId: stage.hunt ? stage.trailChoice : null});
     lootHint.textContent = !state.isStageCleared(stage.id)
       ? '地域固有装備は本編クリア後の再戦で入手できます。'
@@ -280,7 +287,7 @@ function renderTrailChoice(stage) {
     paint();
     panel.appendChild(select);
   }
-  panel.appendChild(lootHint);
+  panel.append(lootHint,companionHint);
   const journal = document.createElement('details');
   const heading = document.createElement('summary');
   const found = trail.entries.filter(Boolean).length;
@@ -337,6 +344,35 @@ function renderTrailChoice(stage) {
     forgeJournal.appendChild(forgeHint);
     renderRegionalRewardRows(forgeJournal, chapter.num, () => renderTrailChoice(stage));
     panel.appendChild(forgeJournal);
+  }
+  const fauna=regionalCompanionRegion(chapter.num);
+  if(fauna){
+    const wildJournal=document.createElement('details'),heading=document.createElement('summary');
+    const discovered=id=>!!state.data.companionCodex?.[id];
+    const species=[...fauna.wild,...fauna.hybrids];
+    const total=REGIONAL_COMPANION_REGIONS.reduce((sum,r)=>sum+[...r.wild,...r.hybrids].filter(s=>discovered(s.id)).length,0);
+    heading.textContent='地域魔物記録 '+species.filter(s=>discovered(s.id)).length+'/5　全章 '+total+'/240';
+    wildJournal.appendChild(heading);
+    for(const s of fauna.wild){
+      const line=document.createElement('p'),route=s.regionalTrail;
+      const hidden=route.pathId==='sanctum'&&!trail.sanctumUnlocked&&!discovered(s.id);
+      const entry=state.data.monsterCodex?.[s.enemyType]||{};
+      line.textContent=route.label+'：'+(hidden?'？？？':s.name+'（'+s.roleName+'）')+'　'+(discovered(s.id)?'仲間化済':'未加入')+
+        (hidden?'':'　基礎勧誘 '+Math.round(s.recruit.baseChance*100)+'% ／ 銀紋 '+(entry.regionalVariantRecruited?'仲間化済':entry.regionalVariantSeen?'遭遇済':'未発見'));
+      wildJournal.appendChild(line);
+    }
+    for(const recipe of fauna.recipes){
+      const line=document.createElement('p');
+      const hidden=recipe.child.regionalHybrid.tier===2&&!trail.sanctumUnlocked&&!discovered(recipe.child.id);
+      const names=recipe.parents.map(id=>species.find(s=>s.id===id)?.name||id);
+      line.textContent=(hidden?'？？？':recipe.child.name)+'　'+(discovered(recipe.child.id)?'誕生済':'未発見')+
+        ' ／ '+(hidden?'秘境開放後に判明':names.join(' × '));
+      wildJournal.appendChild(line);
+    }
+    const explain=document.createElement('p');
+    explain.textContent='銀紋個体はHP+10%、攻撃+5%。勧誘基礎率+'+Math.round(REGIONAL_VARIANT.captureBonus*100)+'pt、最低レア度が1段階上がります。通常の勧誘も維持。配合は牧場から。';
+    wildJournal.appendChild(explain);
+    panel.appendChild(wildJournal);
   }
   document.getElementById('confirmStageRewards').after(panel);
 }

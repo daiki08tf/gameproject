@@ -3,7 +3,7 @@
    第1章は既存のまま。第2〜15章は標準5ステージ構成、
    第16章以降は8ステージ＋隠し道（中Bossあり）で展開する。
    ============================================================ */
-import { trailSanctum } from './trailSanctums.js';
+import { trailSanctum, TRAIL_IDENTITIES } from './trailSanctums.js';
 import { CHAPTER_SPECS, chapterMult, CHAPTER_REGION_TAGS } from './chapters.js';
 import { CHAPTER_EXPANSION_16_20, CHAPTER_EXPANSION_REGION_TAGS } from './chapters16to20.js';
 import { CHAPTER_EXPANSION_21_25, CHAPTER_EXPANSION_REGION_TAGS_21_25 } from './chapters21to25.js';
@@ -98,14 +98,6 @@ export function isChapterUnlocked(chapterIndex,isStageCleared){if(chapterIndex==
 export function isAbyssUnlocked(isStageCleared){return CHAPTERS.filter(ch=>ch.num<=25&&!ch.gaiden).every(ch=>isStageCleared(finalStageOf(ch).id));}
 
 // Each chapter has its own trail journal. Existing clears count towards discovery.
-const TRAILS = [
-  ['夜露の獣道','苔むす倒木の下に、青い足跡が二筋続く。','露角の白鹿','月喰い狼'],
-  ['水鏡の洞窟','水面の奥で、逆さの鐘が震えた。','玻璃の大蛙','深鐘の海蛇'],
-  ['灰灯の廃鉱','消えたはずの坑灯が、一本ずつ灯る。','熾火の土竜','炉心の鉄蟹'],
-  ['風葬の吊橋','踏み板のない場所に、羽根が浮かんでいる。','雲縫い隼','雷爪の怪鳥'],
-  ['霜柱の書庫','凍った頁に、見知らぬ名が浮かぶ。','霜紋の梟','雪墓の番犬'],
-  ['星屑の祭壇','石盤を回すと、足元に夜空が開いた。','星砂の狐','黒曜の麒麟'],
-];
 const SIGNS = [
   ['逆さの道標','裏に刻まれた矢印を写した。',1],
   ['渡し守の忘れ物','古い櫂の柄に、渡し場の地図が残っていた。',1],
@@ -121,7 +113,7 @@ export function trailView(chapter, stage, data) {
   const saved = data.trailJournal?.[chapter.id] || {};
   const known = chapter.stages.filter(s => /^\d+-\d+$/.test(s.id) && data.stageProgress?.[s.id]?.cleared).length;
   const clues = Math.min(3, Math.max(known, Number(saved.clues) || 0));
-  const [name, lore, scout, keeper] = TRAILS[(chapter.num - 1) % TRAILS.length];
+  const [name, lore, scout, keeper] = TRAIL_IDENTITIES[(chapter.num - 1) % TRAIL_IDENTITIES.length];
   const marks = (saved.marks | 0) & 7;
   const finalStage = finalStageOf(chapter);
   const sanctum = trailSanctum(chapter.num);
